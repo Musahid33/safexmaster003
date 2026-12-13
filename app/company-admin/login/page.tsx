@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { HardHat, GraduationCap, FileText, BarChart3 } from 'lucide-react';
 import { LoginForm } from '@/app/admin-auth/LoginForm';
 import './admin-login.css';
 
 export const metadata = { title: 'Company Admin Sign In' };
 
-export default function CompanyLogin() {
-  // This portal serves exactly one company, configured by the deployment.
-  const connected = Boolean(process.env.COMPANY_PORTAL_SLUG?.trim());
+export default async function CompanyLogin() {
+  // This portal serves exactly one company — resolved from the request subdomain
+  // (acme.example.com) or the deployment's COMPANY_PORTAL_SLUG fallback.
+  const headerSlug = (await headers()).get('x-company-slug')?.trim() ?? '';
+  const companySlug = headerSlug || (process.env.COMPANY_PORTAL_SLUG ?? '').trim();
   return <main className="admin-login">
     <div className="login-page-shell">
       <div className="login-layout">
@@ -26,7 +29,7 @@ export default function CompanyLogin() {
         <div className="login-form-area">
           <div className="account-form-card">
             <div className="account-card-body">
-              <LoginForm connected={connected} />
+              <LoginForm connected={Boolean(companySlug)} companySlug={companySlug} />
             </div>
           </div>
         </div>

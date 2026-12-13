@@ -42,6 +42,17 @@
 .admin-login .account-form-intro { margin-bottom: 34px; text-align: center; }
 .admin-login .account-form-intro h2 { margin: 0; color: #071a3f; font-size: clamp(30px, 3vw, 42px); font-weight: 850; line-height: 1.15; }
 .admin-login .account-form-intro p { margin: 8px 0 0; color: #56647b; font-size: 16px; }
+.admin-login .account-company-tag {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eef4fd;
+  color: #063eae;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
 
 .admin-login .account-master-form { display: grid; gap: 22px; margin-top: 0; }
 .admin-login .account-field { display: grid; gap: 8px; }

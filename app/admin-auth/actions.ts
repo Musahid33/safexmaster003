@@ -1,7 +1,7 @@
 'use server';
 import { createHmac } from 'node:crypto';
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { ACTIVE_COMPANY_COOKIE } from '@/lib/server/admin-guard';
 import { privilegedClient, sessionClient } from '@/lib/server/supabase-auth';
 import { mayAccessAdmin, validAdminLogin } from '@/lib/admin-access';
@@ -24,9 +24,10 @@ async function limit(identifier: string) {
 }
 async function login(form: FormData): Promise<LoginState> {
   const username = normalize(form.get('username'));
-  // Company slug comes from the app context (worker portal passes its own) or the
-  // deployment's COMPANY_PORTAL_SLUG — the standalone admin login never asks for it.
-  const slug = normalize(form.get('company')) || (process.env.COMPANY_PORTAL_SLUG ?? '').trim().toLowerCase();
+  // Company slug resolution order: the app context (worker portal passes its own),
+  // the request's subdomain (acme.example.com), then the deployment's COMPANY_PORTAL_SLUG.
+  const headerSlug = (await headers()).get('x-company-slug')?.trim().toLowerCase() ?? '';
+  const slug = normalize(form.get('company')) || headerSlug || (process.env.COMPANY_PORTAL_SLUG ?? '').trim().toLowerCase();
   const password = form.get('password');
   if (!slug) return unavailable;
   if (!validAdminLogin(username, slug, password) || typeof password !== 'string') return failure;

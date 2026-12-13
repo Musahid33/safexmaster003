@@ -3,7 +3,7 @@ import { useActionState, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Info, LockKeyhole, UserRound } from 'lucide-react';
 import { companyLogin } from './actions';
 
-export function LoginForm({ connected }: { connected: boolean }) {
+export function LoginForm({ connected, companySlug }: { connected: boolean; companySlug?: string }) {
   const [state, action, pending] = useActionState(companyLogin, { error: '' });
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,7 +19,7 @@ export function LoginForm({ connected }: { connected: boolean }) {
   }
 
   return <>
-    <div className="account-form-intro"><div><h2>Welcome Back</h2><p>Sign in to continue to your account.</p></div></div>
+    <div className="account-form-intro"><div><h2>Welcome Back</h2><p>Sign in to continue to your account.</p>{companySlug && <span className="account-company-tag">{companySlug}</span>}</div></div>
     <form className="account-master-form" action={action} onSubmit={handleSubmit}>
       <div className="account-field">
         <label htmlFor="account-username">Username</label>
