@@ -4,6 +4,7 @@ import { mayAccessAdmin } from '@/lib/admin-access';
 import { companyFromHost } from '@/lib/tenant-host';
 
 const LOGIN_PATH = '/company-admin/login';
+const SUPER_LOGIN_PATH = '/super-admin/login';
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -21,12 +22,13 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (path === LOGIN_PATH) {
+  if (path === SUPER_LOGIN_PATH || path === LOGIN_PATH) {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   }
-  const deny = () => { const url = request.nextUrl.clone(); url.pathname = LOGIN_PATH; url.search = ''; const response = NextResponse.redirect(url); response.headers.set('Cache-Control', 'private, no-store'); return response; };
+  const isSuper = path.startsWith('/super-admin');
+  const deny = () => { const url = request.nextUrl.clone(); url.pathname = isSuper ? SUPER_LOGIN_PATH : LOGIN_PATH; url.search = ''; const response = NextResponse.redirect(url); response.headers.set('Cache-Control', 'private, no-store'); return response; };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return deny();
@@ -39,6 +41,11 @@ export async function proxy(request: NextRequest) {
     }});
     const { data: identity, error: userError } = await client.auth.getUser();
     if (userError || !identity.user) return deny();
+    if (isSuper) {
+      const { data: isOwner, error: ownerError } = await client.rpc('is_super_admin');
+      if (ownerError || isOwner !== true) return deny();
+      return response;
+    }
     const { data, error } = await client.rpc('current_admin_access');
     const access = Array.isArray(data) ? data[0] : null;
     const rawCompany = request.cookies.get('safetyos-company-id')?.value?.trim() ?? '';
@@ -47,4 +54,4 @@ export async function proxy(request: NextRequest) {
     return response;
   } catch { return deny(); }
 }
-export const config = { matcher: ['/', '/company-admin/:path*'] };
+export const config = { matcher: ['/', '/company-admin/:path*', '/super-admin/:path*'] };
