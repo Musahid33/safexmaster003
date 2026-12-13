@@ -194,3 +194,27 @@
   .dash-recent-meta { grid-area: meta; }
   .dash-recent .dash-status { grid-area: status; justify-self: end; }
 }
+
+/* ===== Employee Management ===== */
+.emp-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.emp-loc-filter select { min-height: 40px; padding: 0 12px; border: 1px solid var(--line, #d7e1ec); border-radius: 10px; background: #fff; color: #0b1d40; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.emp-person { display: inline-flex; align-items: center; gap: 10px; }
+.emp-avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #eef4fd; color: #063eae; font-size: 12px; font-weight: 800; flex: none; }
+.emp-person-name { font-weight: 700; color: #0b1d40; }
+.emp-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; color: #37455c; }
+.emp-toggle { padding: 6px 12px; border: 1px solid var(--line, #d7e1ec); border-radius: 8px; background: #fff; color: #063eae; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.emp-toggle:hover { border-color: #0844af; background: #eef4fd; }
+.emp-footnote { margin: -8px 0 18px; color: #6b7a90; font-size: 12px; }
+
+.emp-modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 18px; background: rgba(7, 20, 40, .5); }
+.emp-modal { width: 100%; max-width: 440px; border-radius: 18px; background: #fff; box-shadow: 0 24px 60px rgba(10, 25, 50, .3); }
+.emp-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0; }
+.emp-modal-head h2 { margin: 0; font-size: 19px; color: #071a3f; }
+.emp-modal-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #f0f5fb; color: #37455c; cursor: pointer; }
+.emp-modal-close:hover { background: #e2ecf7; }
+.emp-form { display: grid; gap: 14px; padding: 18px 20px 20px; }
+.emp-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: #0b1833; }
+.emp-form input, .emp-form select { min-height: 46px; padding: 0 12px; border: 1px solid #b8c8d9; border-radius: 10px; background: #f0f5fb; color: #0b1d40; font: inherit; font-size: 15px; outline: 0; }
+.emp-form input:focus, .emp-form select:focus { border-color: #0844af; box-shadow: 0 0 0 3px rgba(8, 68, 175, .15); }
+.emp-form-error { padding: 10px 12px; border: 1px solid #f3c2c2; border-radius: 10px; background: #fdeeee; color: #b42318; font-size: 13px; font-weight: 600; }
+.emp-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
