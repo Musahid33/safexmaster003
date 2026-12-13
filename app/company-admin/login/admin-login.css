@@ -118,8 +118,7 @@
 }
 .admin-login .account-reset:hover { text-decoration: underline; }
 
-.admin-login .inline-notice {
-  padding: 11px 12px;
+.admin-login .inline-notice {  padding: 11px 12px;
   border: 1px solid #d7e1ec;
   border-radius: 10px;
   background: #f3f7fb;
