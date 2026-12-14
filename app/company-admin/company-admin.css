@@ -29,3 +29,12 @@
 .company-account-dropdown a:hover,.company-account-dropdown button:hover { background:#f0f7f3; }
 .company-account-dropdown button { cursor:pointer; }
 .company-account-dropdown .account-disabled { color:#83918b; font-size:11px; }
+/* Native checkbox keeps the mobile navigation usable even if preview JavaScript is delayed. */
+.owner-menu-toggle { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.owner-menu-toggle:focus-visible ~ .owner-main .owner-menu-button { outline:3px solid #60aee6; outline-offset:3px; }
+@media(max-width:800px) {
+  .owner-menu-button, .owner-mobile-close { cursor:pointer; }
+  .owner-menu-toggle ~ .owner-backdrop { display:none; }
+  .owner-menu-toggle:checked ~ .owner-backdrop { display:block; }
+  .owner-menu-toggle:checked ~ .owner-sidebar { transform:translateX(0); }
+}

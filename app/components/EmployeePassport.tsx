@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, Award, BriefcaseBusiness, Building2, CalendarDays,
   CheckCircle2, ChevronRight, ClipboardCheck, Copy, Download, Eye, FileSpreadsheet, Gavel, GraduationCap,
-  HeartPulse, IdCard, KeyRound, Lightbulb, Lock, Mail, MapPin, Megaphone, MessageSquare, Phone, Printer,
+  HeartPulse, IdCard, KeyRound, Lightbulb, Lock, LogOut, Mail, MapPin, Megaphone, MessageSquare, Phone, Printer,
   Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone, TriangleAlert, UserRound, X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -18,7 +18,8 @@ import { initials } from '@/lib/initials';
 type Category =
   | 'nearMiss' | 'hazard' | 'safetyObservation'
   | 'training' | 'rewards'
-  | 'feedbackSuggestion' | 'grievanceSpeakUp' | 'consequence';
+  | 'feedbackSuggestion' | 'grievanceSpeakUp' | 'consequence' | 'salarySlip'
+  | 'grievance' | 'speakUp' | 'suggestion' | 'feedback' | 'personalAccess';
 /**
  * `tag` carries the sub-type for merged cards (UC / UA / Safe Observation inside Safety
  * Observation; Feedback vs Suggestion; Grievance vs Speak Up) so one table holds them all.
@@ -56,11 +57,17 @@ const CATEGORY: Record<Category, CardConfig> = {
   rewards: { label: 'Rewards Records', caption: 'Recognitions', badge: 'Earned', icon: Award, tone: 'violet', columns: ['Date', 'Title', 'Reason', 'Status'] },
   feedbackSuggestion: { label: 'Feedback & Suggestion', caption: 'Verify by OTP to view', badge: '', icon: MessageSquare, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
   grievanceSpeakUp: { label: 'Grievance & Speak Up', caption: 'Verify by OTP to view', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
-  consequence: { label: 'Consequence Record', caption: 'Warnings & suspensions', badge: '', icon: Gavel, tone: 'red', columns: ['Date', 'Action', 'Reason', 'Status'], locked: true }
+  consequence: { label: 'Consequence Record', caption: 'Warnings & suspensions', badge: '', icon: Gavel, tone: 'red', columns: ['Date', 'Action', 'Reason', 'Status'], locked: true },
+  personalAccess: { label: 'Employee Personal', caption: 'Private', badge: '', icon: Lock, tone: 'blue', columns: ['Date', 'Title', 'Details', 'Status'], locked: true },
+  grievance: { label: 'Grievance', caption: 'Private', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  speakUp: { label: 'Speak Up', caption: 'Private', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  suggestion: { label: 'Suggestion', caption: 'Private', badge: '', icon: Lightbulb, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  feedback: { label: 'Feedback', caption: 'Private', badge: '', icon: MessageSquare, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  salarySlip: { label: 'Salary Slip', caption: 'Verify by OTP to view', badge: '', icon: FileSpreadsheet, tone: 'blue', columns: ['Date', 'Period', 'Details', 'Status'], locked: true }
 };
 
 const SUMMARY_CARDS: Category[] = [
-  'nearMiss', 'hazard', 'safetyObservation', 'training', 'rewards', 'feedbackSuggestion', 'grievanceSpeakUp', 'consequence'
+  'nearMiss', 'hazard', 'safetyObservation', 'training', 'rewards'
 ];
 
 function exportCsv(rows: HistoryRow[], category: Category, employeeNo: string) {
@@ -134,13 +141,17 @@ type PrivateUnlock = {
   verified: boolean;
 };
 
-export default function EmployeePassport({ employee, site, companyName, onBack, onClose, history = {}, privateAccess = null, profileQrPath = '/' }: {
+export default function EmployeePassport({ employee, site, companyName, onBack, onClose, history = {}, privateAccess = null, profileQrPath, previewPersonal = false, previewOtp }: {
   employee: Employee;
   site: Site | null;
   companyName?: string | null;
   onBack: () => void;
   onClose: () => void;
   history?: PassportHistory;
+  /** Display-only state for the isolated development preview. */
+  previewPersonal?: boolean;
+  /** Only the isolated development preview supplies its simulated code. */
+  previewOtp?: string | null;
   /**
    * Server-backed OTP service for private sections. Absent (null) means the private
    * cards fail closed: the unlock dialog opens but cannot send an OTP.
@@ -166,23 +177,29 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
   const [generatedAt] = useState(() => new Date());
   const [qrUrl, setQrUrl] = useState('');
   const [unlock, setUnlock] = useState<PrivateUnlock | null>(null);
+  const [personalOpen, setPersonalOpen] = useState(previewPersonal);
+  // Preview state only: production private data must be authorized and fetched server-side.
+  const [personalVerified, setPersonalVerified] = useState(previewPersonal);
 
   // The QR holds a URL on the home page (no extra route like /safety-passport): a scan
   // lands on {origin}/?emp=… and the app auto-opens THIS employee's profile, no typing.
   useEffect(() => {
-    setQrUrl(`${window.location.origin}${profileQrPath}?emp=${encodeURIComponent(employee.empNo)}`);
+    const url = new URL(profileQrPath || window.location.pathname, window.location.origin);
+    url.searchParams.set('emp', employee.empNo);
+    setQrUrl(url.toString());
   }, [employee.empNo, profileQrPath]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (unlock) setUnlock(null);
+      else if (personalOpen) setPersonalOpen(false);
       else if (activeCategory) setActiveCategory(null);
       else onClose();
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [unlock, activeCategory, onClose]);
+  }, [unlock, personalOpen, activeCategory, onClose]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 2600);
@@ -218,7 +235,12 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
     icon: row.icon ?? UserRound
   }));
 
-  const allRows = activeCategory ? history[activeCategory] ?? [] : [];
+  function categoryRows(category: Category): HistoryRow[] | undefined {
+    const aliases: Partial<Record<Category, { source: Category; tag: string }>> = { grievance: { source: 'grievanceSpeakUp', tag: 'grievance' }, speakUp: { source: 'grievanceSpeakUp', tag: 'speak up' }, suggestion: { source: 'feedbackSuggestion', tag: 'suggestion' }, feedback: { source: 'feedbackSuggestion', tag: 'feedback' } };
+    const alias = aliases[category];
+    return alias ? history[alias.source]?.filter(row => row.tag?.trim().toLowerCase() === alias.tag) : history[category];
+  }
+  const allRows = activeCategory ? categoryRows(activeCategory) ?? [] : [];
   const statuses = [...new Set(allRows.map((row) => row.status))];
   const filtered = allRows
     .filter((row) => (filter === 'All statuses' || row.status === filter)
@@ -287,7 +309,8 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
       return;
     }
     setUnlock(null);
-    openHistory(category);
+    if (category === 'personalAccess') { setPersonalVerified(true); setPersonalOpen(true); }
+    else openHistory(category);
   }
 
   async function copyPassNumber() {
@@ -324,9 +347,9 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
   return <div className="passport-overlay" role="dialog" aria-modal="true" aria-label="Employee Safety Passport">
     <div className="passport-scroll">
       <div className="passport-toolbar">
-        <button type="button" onClick={onBack}><ArrowLeft size={16} /> {T('Search another employee')}</button>
+        <button type="button" className="passport-search-back" onClick={onBack}><ArrowLeft size={16} /> {T('Search another employee')}</button>
         <span>EMPLOYEE DIRECTORY <span aria-hidden="true">/</span> SAFETY PASSPORT</span>
-        <button type="button" className="passport-close" onClick={onClose} aria-label={T('Close employee profile')}><X size={19} /></button>
+        <div className="passport-toolbar-actions"><button type="button" className="passport-personal-button" onClick={() => { if (personalVerified) setPersonalOpen(true); else requestPrivateSection('personalAccess'); }}><Lock size={15} /> Employee Personal</button><button type="button" className="passport-close" onClick={onClose} aria-label={T('Close employee profile')}><X size={19} /></button></div>
       </div>
 
       {downloadError && <p className="passport-download-error" role="alert">{downloadError}</p>}
@@ -436,7 +459,7 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
                         </button>;
                     })}
                   </div>
-                  <p className="pp-note"><Lock size={14} /> Feedback &amp; Suggestion, Grievance &amp; Speak Up and the Consequence Record are private: they open only after OTP verification on your registered mobile number. Other record counts are personal performance data — public search shows none.</p>
+                  <p className="pp-note"><Lock size={14} /> Personal record counts are not shown in public search.</p>
                 </section>
               </div>
 
@@ -469,7 +492,7 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
           </div>
 
           <footer className="pp-footer">
-            <div className="pp-qr">{qrUrl ? <QRCodeSVG value={qrUrl} size={60} marginSize={0} title="Scan to open this profile" aria-label="QR code — scanning opens this employee's profile" /> : <ShieldCheck size={42} />}</div>
+            <div className="pp-qr">{qrUrl ? <QRCodeSVG value={qrUrl} size={76} marginSize={2} title="Scan to open this profile" aria-label="QR code — scanning opens this employee's profile" /> : <span className="pp-qr-loading">QR loading…</span>}</div>
             <div className="pp-footer-person">
               <b>{employee.empNo}</b>
               <strong>{employee.name}</strong>
@@ -487,13 +510,23 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
       </div>
     </div>
 
+    {personalOpen && <div className="personal-page-overlay" role="dialog" aria-modal="true" aria-labelledby="personal-title">
+      <div className="personal-page">
+        <header className="personal-page-header"><div><span>EMPLOYEE SAFETY PASSPORT</span><h2 id="personal-title">Employee Personal</h2><p>Private records for {employee.name}</p></div><button type="button" onClick={() => setPersonalOpen(false)} aria-label="Close personal page"><X size={20} /></button></header>
+        <div className="personal-page-body"><div className="personal-page-intro"><span><Lock size={19} /></span><div><h3>Your personal records</h3><p>Select a section to view its records.</p></div></div>
+          <div className="personal-page-grid">{(['salarySlip', 'grievance', 'suggestion', 'feedback', 'speakUp', 'consequence'] as Category[]).map(category => { const Icon = CATEGORY[category].icon; return <button type="button" key={category} onClick={() => { setPersonalOpen(false); if (personalVerified) openHistory(category); }}><span className="personal-page-icon"><Icon size={20} /></span><span className="personal-page-label"><b>{CATEGORY[category].label}</b><small>View records</small></span><ChevronRight size={18} /></button>; })}</div>
+        </div>
+        <footer className="personal-page-footer"><span><Lock size={14} /> Private employee information</span><button type="button" className="personal-logout" onClick={() => { setPersonalVerified(false); setPersonalOpen(false); setActiveCategory(null); setUnlock(null); }}><LogOut size={15} /> Log out</button></footer>
+      </div>
+    </div>}
+
     {unlock && <div className="pp-private-overlay" role="dialog" aria-modal="true" aria-labelledby="pp-private-title">
       <div className="pp-private-dialog">
         <header className="pp-private-head">
           <span className="pp-private-icon"><KeyRound size={18} aria-hidden="true" /></span>
           <div className="pp-private-head-copy">
             <span className="pp-private-eyebrow">PRIVATE SECTION · {CATEGORY[unlock.category].label}</span>
-            <h2 id="pp-private-title">{unlock.stage === 'mobileEntry' ? 'Verify your mobile number' : 'Enter the OTP'}</h2>
+            <h2 id="pp-private-title">Login with Mobile No</h2>
           </div>
           <button type="button" className="pp-private-close" onClick={() => setUnlock(null)} aria-label="Close verification"><X size={18} /></button>
         </header>
@@ -502,53 +535,30 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
             ? `${CATEGORY[unlock.category].label} records are private. Enter the mobile number registered with ${employer} to receive an OTP on SMS.`
             : `An OTP was sent to +91 ••••••${unlock.mobile.slice(-4)}. Enter it to view your ${CATEGORY[unlock.category].label} records, if any.`}
         </p>
-        {unlock.stage === 'mobileEntry' ? (
-          <>
-            <label className="pp-private-label">
-              <span>Registered mobile number</span>
-              <span className="pp-private-input-row">
-                <Smartphone size={17} aria-hidden="true" />
-                <input
-                  className="pp-private-input"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  maxLength={14}
-                  value={unlock.mobile}
-                  onChange={(event) => setUnlock({ ...unlock, mobile: event.target.value.replace(/[^\d+\s]/g, ''), error: null })}
-                  placeholder="e.g. 98765 43210"
-                  aria-label="Registered mobile number"
-                />
-              </span>
-            </label>
-            {!privateAccess && <p className="pp-private-unavailable" role="status"><Lock size={13} aria-hidden="true" /> OTP verification needs the server SMS service, which is not connected to this portal yet.</p>}
-          </>
-        ) : (
-          <>
-            <label className="pp-private-label">
-              <span>6-digit OTP</span>
-              <input
-                className="pp-private-input pp-private-otp"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={unlock.otp}
-                onChange={(event) => setUnlock({ ...unlock, otp: event.target.value.replace(/\D/g, ''), error: null })}
-                placeholder="••••••"
-                aria-label="One-time password"
-                autoFocus
-              />
-            </label>
-            <button type="button" className="pp-private-link" onClick={() => setUnlock({ ...unlock, stage: 'mobileEntry', otp: '', error: null })}>Wrong number? Change it</button>
-          </>
-        )}
+        <label className="pp-private-label">
+          <span>Registered mobile number</span>
+          <span className="pp-private-input-row">
+            <Smartphone size={17} aria-hidden="true" />
+            <input className="pp-private-input" inputMode="numeric" autoComplete="tel-national" maxLength={14}
+              value={unlock.mobile} disabled={unlock.busy || unlock.stage === 'otpEntry'}
+              onChange={(event) => setUnlock({ ...unlock, mobile: event.target.value.replace(/[^\d+\s]/g, ''), error: null })}
+              placeholder="Enter registered mobile number" aria-label="Registered mobile number" />
+          </span>
+        </label>
+        {unlock.stage === 'otpEntry' && <button type="button" className="pp-private-link" disabled={unlock.busy} onClick={() => setUnlock({ ...unlock, stage: 'mobileEntry', otp: '', error: null })}>Change mobile number</button>}
+        <button type="button" className="pp-private-primary" disabled={unlock.busy || !privateAccess} onClick={() => void sendOtp()}><Smartphone size={16} aria-hidden="true" /> {unlock.busy && unlock.stage === 'mobileEntry' ? 'Sending OTP…' : unlock.stage === 'otpEntry' ? 'Resend OTP' : 'Send OTP'}</button>
+        {previewOtp && unlock.stage === 'otpEntry' && <p className="pp-preview-otp" role="status">Demo OTP: <strong>{previewOtp}</strong> (sample only, no SMS sent)</p>}
+        <label className="pp-private-label">
+          <span>6-digit OTP</span>
+          <input className="pp-private-input pp-private-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+            value={unlock.otp} disabled={unlock.stage !== 'otpEntry' || unlock.busy}
+            onChange={(event) => setUnlock({ ...unlock, otp: event.target.value.replace(/\D/g, ''), error: null })}
+            placeholder="••••••" aria-label="One-time password" />
+        </label>
+        {!privateAccess && <p className="pp-private-unavailable" role="status"><Lock size={13} aria-hidden="true" /> OTP verification needs the server SMS service, which is not connected to this portal yet.</p>}
         {unlock.error && <p className="pp-private-error" role="alert">{unlock.error}</p>}
         <div className="pp-private-actions">
-          {unlock.stage === 'mobileEntry'
-            ? <button type="button" className="pp-private-primary" disabled={unlock.busy || !privateAccess} onClick={() => void sendOtp()}><Smartphone size={16} aria-hidden="true" /> {unlock.busy ? 'Sending OTP…' : 'Send OTP'}</button>
-            : <>
-                <button type="button" className="pp-private-primary" disabled={unlock.busy || unlock.otp.length !== 6} onClick={() => void verifyOtp()}><KeyRound size={16} aria-hidden="true" /> {unlock.busy ? 'Verifying…' : `Verify & open ${CATEGORY[unlock.category].label}`}</button>
-                <button type="button" className="pp-private-link" disabled={unlock.busy} onClick={() => void sendOtp()}>Resend OTP</button>
-              </>}
+          <button type="button" className="pp-private-primary" disabled={unlock.busy || unlock.stage !== 'otpEntry' || unlock.otp.length !== 6 || !privateAccess} onClick={() => void verifyOtp()}><KeyRound size={16} aria-hidden="true" /> {unlock.busy && unlock.stage === 'otpEntry' ? 'Verifying…' : 'Verify'}</button>
         </div>
       </div>
     </div>}
@@ -576,7 +586,7 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
             </tr>) : <tr><td colSpan={active.columns.length} className="passport-table-empty"><Lock size={20} /> {allRows.length
                 ? 'No matching records.'
                 : active.locked
-                  ? `No ${active.label.toLowerCase()} records are linked to your Employee ID.`
+                  ? (categoryRows(activeCategory) === undefined ? 'Records are not connected yet.' : `No ${active.label.toLowerCase()} records are linked to your Employee ID.`)
                   : 'Records for this category are not connected yet. No sample history is shown.'}</td></tr>}</tbody>
           </table>
         </div>
