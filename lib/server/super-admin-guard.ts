@@ -12,6 +12,7 @@ export type VerifiedSuperAdminContext = {
 const LOGIN_PATH = '/super-admin/login';
 
 async function verify(): Promise<VerifiedSuperAdminContext | null> {
+  try {
   const client = await sessionClient();
   const { data: identity, error } = await client.auth.getUser();
   if (error || !identity.user) return null;
@@ -22,6 +23,9 @@ async function verify(): Promise<VerifiedSuperAdminContext | null> {
   const { data: superAdmin } = await admin.from('super_admins').select('name').eq('user_id', profile.id).maybeSingle();
   if (!superAdmin) return null;
   return { authUserId: identity.user.id, name: superAdmin.name || profile.display_name || 'Platform Owner', email: identity.user.email ?? '' };
+  } catch {
+    return null;
+  }
 }
 
 const cachedVerify = cache(verify);

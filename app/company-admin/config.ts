@@ -1,4 +1,4 @@
-import { Award, Bell, BookOpen, Building2, CalendarDays, ChartNoAxesCombined, ClipboardList, FileSearch, FileText, GraduationCap, HardHat, LayoutDashboard, ListChecks, MapPin, Megaphone, Search, Settings, ShieldAlert, ShieldCheck, TriangleAlert, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
+import { Award, Bell, BookOpen, Building2, CalendarDays, ChartNoAxesCombined, ClipboardList, FileText, GraduationCap, HardHat, LayoutDashboard, MapPin, Megaphone, Search, Settings, ShieldAlert, ShieldCheck, TriangleAlert, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 
 type Kind = 'dashboard' | 'list' | 'settings';
 export type CompanyAdminPage = { slug: string; title: string; description: string; group: string; icon: LucideIcon; kind: Kind; columns?: string[]; action?: string; fields?: string[] };
@@ -13,8 +13,6 @@ export const companyPages: CompanyAdminPage[] = [
   { slug: 'hazard', title: 'Hazard', description: 'Review hazards reported across your company.', group: 'SAFETY MANAGEMENT', icon: TriangleAlert, kind: 'list', columns: ['Reference', 'Hazard', 'Location', 'Date', 'Status'] },
   { slug: 'safety-observation', title: 'Safety Observation', description: 'View safety observations from your teams.', group: 'SAFETY MANAGEMENT', icon: Search, kind: 'list', columns: ['Reference', 'Observation', 'Location', 'Date', 'Status'] },
   { slug: 'incident', title: 'Incident', description: 'Review reported incidents and their status.', group: 'SAFETY MANAGEMENT', icon: HardHat, kind: 'list', columns: ['Reference', 'Incident', 'Location', 'Date', 'Status'] },
-  { slug: 'investigation', title: 'Investigation', description: 'View safety investigation records.', group: 'SAFETY MANAGEMENT', icon: FileSearch, kind: 'list', columns: ['Reference', 'Investigation', 'Location', 'Updated', 'Status'] },
-  { slug: 'capa', title: 'CAPA', description: 'Review corrective and preventive actions.', group: 'SAFETY MANAGEMENT', icon: ListChecks, kind: 'list', columns: ['Reference', 'Action', 'Location', 'Due date', 'Status'] },
   { slug: 'training', title: 'Training Management', description: 'View the training available to your workforce.', group: 'CONTENT', icon: GraduationCap, kind: 'list', action: 'Create Training', columns: ['Training', 'Type', 'Location', 'Updated', 'Status'] },
   { slug: 'documents', title: 'Documents', description: 'Review company documents and compliance material.', group: 'CONTENT', icon: FileText, kind: 'list', action: 'Upload SOP', columns: ['Document', 'Category', 'Location', 'Updated', 'Status'] },
   { slug: 'rewards', title: 'Rewards & Recognition', description: 'View recognition across your company locations.', group: 'CONTENT', icon: Award, kind: 'list', action: 'Add Reward', columns: ['Recognition', 'Recipient', 'Location', 'Date', 'Status'] },

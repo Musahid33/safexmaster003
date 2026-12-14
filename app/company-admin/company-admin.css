@@ -13,3 +13,8 @@
 .company-admin-root .company-action-note { margin:8px 0 0; color:#a1afbb; font-size:10px; }
 @media(max-width:700px) { .company-admin-root .company-action-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:380px) { .company-admin-root .company-action-grid { grid-template-columns:1fr; } }
+
+/* Tenant branding: long company names remain readable without breaking the sidebar. */
+.company-admin-root .owner-brand > span { min-width: 0; }
+.company-admin-root .owner-brand strong { font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
+.company-admin-root .owner-brand small { font-size: 8px; letter-spacing: .35px; line-height: 1.25; }

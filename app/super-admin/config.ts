@@ -1,4 +1,4 @@
-import { Building2, CreditCard, Gauge, LayoutDashboard, LifeBuoy, PlusCircle, ScrollText, Settings, Users } from 'lucide-react';
+import { Building2, CreditCard, Gauge, LayoutDashboard, LifeBuoy, PlusCircle, ScrollText, Settings, Users, CircleUserRound } from 'lucide-react';
 
 export type SuperAdminNavItem = { key: string; href: string; label: string; icon: React.ComponentType<{ size?: number | string }> };
 
@@ -16,7 +16,8 @@ export const SUPER_ADMIN_NAV: { group: string; items: SuperAdminNavItem[] }[] = 
     { key: 'users', href: '/super-admin/users', label: 'Company Admins', icon: Users },
     { key: 'activity', href: '/super-admin/activity', label: 'Activity Log', icon: ScrollText },
     { key: 'support', href: '/super-admin/support', label: 'Support', icon: LifeBuoy },
-    { key: 'settings', href: '/super-admin/settings', label: 'Settings', icon: Settings }
+    { key: 'settings', href: '/super-admin/settings', label: 'Settings', icon: Settings },
+    { key: 'profile', href: '/super-admin/profile', label: 'My Profile', icon: CircleUserRound }
   ] }
 ];
 

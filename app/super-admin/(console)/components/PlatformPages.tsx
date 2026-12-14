@@ -65,7 +65,7 @@ export async function SupportPage() {
   return <>
     <Head eyebrow="PLATFORM" title="Support" description="Help requests from companies." />
     <section className="owner-card owner-table-card">
-      <div className="owner-empty"><span><LifeBuoy size={22} /></span><h3>No support tickets</h3><p>Support requests from companies will appear here.</p></div>
+      <div className="owner-empty"><span><LifeBuoy size={22} /></span><h3>Support coming soon</h3><p>Company support requests are not connected yet.</p></div>
     </section>
   </>;
 }

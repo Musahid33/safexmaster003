@@ -28,6 +28,7 @@ export async function loadPlatformStats(): Promise<PlatformStats | null> {
       supabase.from('reports').select('id', { count: 'exact', head: true }),
       supabase.from('company_admins').select('id', { count: 'exact', head: true })
     ]);
+    if ([companies, active, employees, reports, admins].some((result) => result.error)) return null;
     return {
       companies: companies.count ?? 0, activeCompanies: active.count ?? 0,
       totalEmployees: employees.count ?? 0, totalReports: reports.count ?? 0, totalAdmins: admins.count ?? 0
@@ -39,14 +40,15 @@ export async function loadCompanies(): Promise<CompanyRow[] | null> {
   const supabase = await db();
   if (!supabase) return null;
   try {
-    const { data: rows } = await supabase.from('companies').select('id, name, slug, code, active, plan, trial_ends_at, created_at').order('created_at', { ascending: false });
-    if (!rows) return [];
+    const { data: rows, error } = await supabase.from('companies').select('id, name, slug, code, active, plan, trial_ends_at, created_at').order('created_at', { ascending: false });
+    if (error || !rows) return null;
     const [users, locations, reports, admins] = await Promise.all([
       supabase.from('users').select('company_id').not('company_id', 'is', null),
       supabase.from('locations').select('company_id'),
       supabase.from('reports').select('company_id'),
       supabase.from('company_admins').select('company_id')
     ]);
+    if ([users, locations, reports, admins].some((result) => result.error)) return null;
     const count = (list: { company_id: string | null }[] | null, id: string) => (list ?? []).filter((r) => r.company_id === id).length;
     return rows.map((row) => ({
       id: row.id, name: row.name, slug: row.slug, code: row.code,

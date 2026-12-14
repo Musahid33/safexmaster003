@@ -15,7 +15,7 @@ const QUICK_ACTIONS = [
 
 const STATUS_LABEL: Record<string, string> = { open: 'Open', in_progress: 'In progress', closed: 'Closed' };
 
-export function DashboardPage({ data, selectedLocation }: { data: DashboardData | null; selectedLocation: string }) {
+export function DashboardPage({ data, selectedLocation, preview = false }: { data: DashboardData | null; selectedLocation: string; preview?: boolean }) {
   const connected = data !== null;
   const locations = data?.locations ?? [];
   const stats = data?.stats ?? { employees: 0, openHazards: 0, openObservations: 0, openIncidents: 0 };
@@ -47,11 +47,11 @@ export function DashboardPage({ data, selectedLocation }: { data: DashboardData 
 
     <div className="owner-section-heading"><div><h2>Quick actions</h2><p>Common tasks for your company workspace.</p></div></div>
     <div className="company-action-grid dash-actions">
-      {QUICK_ACTIONS.map(({ label, href, icon: Icon }) => <Link href={href} key={label} className="dash-action"><span><Icon size={19} /></span><b>{label}</b></Link>)}
+      {QUICK_ACTIONS.map(({ label, href, icon: Icon }) => <Link href={preview ? href.replace('/company-admin/', '/company-console-preview/') : href} key={label} className="dash-action"><span><Icon size={19} /></span><b>{label}</b></Link>)}
     </div>
 
     <section className="owner-card dash-card">
-      <div className="owner-card-header"><div><h2>Recent reports</h2><p>Latest reports from your locations.</p></div><Link className="owner-text-link" href="/company-admin/reports">View all</Link></div>
+      <div className="owner-card-header"><div><h2>Recent reports</h2><p>Latest reports from your locations.</p></div><Link className="owner-text-link" href={preview ? "/company-console-preview/reports" : "/company-admin/reports"}>View all</Link></div>
       {data && data.recent.length > 0
         ? <ul className="dash-recent">
             {data.recent.map((report) => <li key={report.id}>
