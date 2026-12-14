@@ -5,18 +5,14 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, Award, BriefcaseBusiness, Building2, CalendarDays,
   CheckCircle2, ChevronRight, ClipboardCheck, Copy, Download, Eye, FileSpreadsheet, Gavel, GraduationCap,
-  HeartPulse, IdCard, KeyRound, Lightbulb, Lock, Mail, MapPin, Megaphone, MessageSquare, Phone, Printer,
-  Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone, TriangleAlert, UserRound, Wallet, X
+  HeartPulse, IdCard, KeyRound, Lightbulb, Lock, LogOut, Mail, MapPin, Megaphone, MessageSquare, Phone, Printer,
+  Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone, TriangleAlert, UserRound, X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Employee, Site } from '@/lib/types';
-import {
-  MAX_PIN_ATTEMPTS, CLEARED_ATTEMPTS, createStoredPin, isValidPinFormat, isLockedOut,
-  lockoutMinutesLeft, pinFormatError, readAttempts, readStoredPin, registerFailedAttempt,
-  saveAttempts, saveStoredPin, verifyPin
-} from '@/lib/passport-pin';
-import SalarySlipDialog from './SalarySlipDialog';
 import type { SalarySlip } from '@/lib/salary-slip';
+import SalarySlipDialog from './SalarySlipDialog';
+import { validRegisteredMobile, type PrivateAccessGateway } from '@/lib/private-access';
 import { useI18n } from './I18nProvider';
 import './employee-passport.css';
 import { initials } from '@/lib/initials';
@@ -24,21 +20,13 @@ import { initials } from '@/lib/initials';
 type Category =
   | 'nearMiss' | 'hazard' | 'safetyObservation'
   | 'training' | 'rewards'
-  | 'salarySlip'
-  | 'feedbackSuggestion' | 'grievanceSpeakUp' | 'consequence';
+  | 'feedbackSuggestion' | 'grievanceSpeakUp' | 'consequence' | 'salarySlip'
+  | 'grievance' | 'speakUp' | 'suggestion' | 'feedback' | 'personalAccess';
 /**
  * `tag` carries the sub-type for merged cards (UC / UA / Safe Observation inside Safety
  * Observation; Feedback vs Suggestion; Grievance vs Speak Up) so one table holds them all.
  */
-type HistoryRow = {
-  id?: string; date: string; isoDate?: string; title: string; detail: string; status: string;
-  severity?: string; tag?: string;
-  /**
-   * Structured payslip behind a Salary Slip row. Only salary rows carry it: the PDF and the
-   * slip screen read their figures from here, never from the sentence in `detail`.
-   */
-  slip?: SalarySlip;
-};
+type HistoryRow = { id?: string; date: string; isoDate?: string; title: string; detail: string; status: string; severity?: string; tag?: string; slip?: SalarySlip };
 export type PassportHistory = Partial<Record<Category, HistoryRow[]>>;
 
 type CardConfig = {
@@ -53,7 +41,7 @@ type CardConfig = {
   tagHeader?: string;
   /**
    * Locked sections never show counts in public search. They open only after the
-   * employee enters the PIN they set on this device.
+   * employee verifies the registered mobile number with a server-issued OTP.
    */
   locked?: boolean;
 };
@@ -69,25 +57,19 @@ const CATEGORY: Record<Category, CardConfig> = {
   safetyObservation: { label: 'Safety Observation (UC/UA)', caption: 'UC · UA · Safe observations', badge: 'Logged', icon: Eye, tone: 'blue', columns: ['Date', 'Location', 'Observation', 'Type', 'Severity', 'Status'], severity: true, tagHeader: 'Type' },
   training: { label: 'Training Records', caption: 'Sessions attended', badge: 'Completed', icon: GraduationCap, tone: 'sky', columns: ['Date', 'Training', 'Duration', 'Status'] },
   rewards: { label: 'Rewards Records', caption: 'Recognitions', badge: 'Earned', icon: Award, tone: 'violet', columns: ['Date', 'Title', 'Reason', 'Status'] },
-  feedbackSuggestion: { label: 'Feedback & Suggestion', caption: 'Enter your PIN to view', badge: '', icon: MessageSquare, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
-  grievanceSpeakUp: { label: 'Grievance & Speak Up', caption: 'Enter your PIN to view', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  feedbackSuggestion: { label: 'Feedback & Suggestion', caption: 'Verify by OTP to view', badge: '', icon: MessageSquare, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  grievanceSpeakUp: { label: 'Grievance & Speak Up', caption: 'Verify by OTP to view', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
   consequence: { label: 'Consequence Record', caption: 'Warnings & suspensions', badge: '', icon: Gavel, tone: 'red', columns: ['Date', 'Action', 'Reason', 'Status'], locked: true },
-  /**
-   * Salary slip. Kept as its own card rather than a column on another table: a slip is a
-   * monthly document with an amount and a download, not a safety observation row, and mixing
-   * the two would mean every other table carries three empty salary columns.
-   */
-  salarySlip: {
-    label: 'Salary Slip', caption: 'Monthly pay slips', badge: '', icon: Wallet, tone: 'slate',
-    // Rendered by SalarySlipDialog, which shows a full slip per month and a PDF per slip.
-    // These columns only describe the fallback table for rows that carry no structured slip.
-    columns: ['Month', 'Gross', 'Deductions', 'Net Pay', 'Status'], locked: true
-  }
+  personalAccess: { label: 'Employee Personal', caption: 'Private', badge: '', icon: Lock, tone: 'blue', columns: ['Date', 'Title', 'Details', 'Status'], locked: true },
+  grievance: { label: 'Grievance', caption: 'Private', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  speakUp: { label: 'Speak Up', caption: 'Private', badge: '', icon: Megaphone, tone: 'amber', columns: ['Date', 'Subject', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  suggestion: { label: 'Suggestion', caption: 'Private', badge: '', icon: Lightbulb, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  feedback: { label: 'Feedback', caption: 'Private', badge: '', icon: MessageSquare, tone: 'teal', columns: ['Date', 'Topic', 'Details', 'Type', 'Status'], tagHeader: 'Type', locked: true },
+  salarySlip: { label: 'Salary Slip', caption: 'Verify by OTP to view', badge: '', icon: FileSpreadsheet, tone: 'blue', columns: ['Date', 'Period', 'Details', 'Status'], locked: true }
 };
 
 const SUMMARY_CARDS: Category[] = [
-  'nearMiss', 'hazard', 'safetyObservation', 'training', 'rewards',
-  'feedbackSuggestion', 'grievanceSpeakUp', 'consequence', 'salarySlip'
+  'nearMiss', 'hazard', 'safetyObservation', 'training', 'rewards'
 ];
 
 function exportCsv(rows: HistoryRow[], category: Category, employeeNo: string) {
@@ -149,34 +131,31 @@ type DetailRow = {
  * (photo, email, joining date, pass validity). No sample employee, photo or record count
  * is ever invented, and no fabricated history is drawn when a source is empty.
  */
-/**
- * A private card needs a PIN, and the first time it is opened the worker sets one.
- *
- * `stage: 'set'` is chosen only when no PIN exists on this device for this employee.
- * After that every open is `stage: 'enter'`. There is no OTP anywhere in this flow.
- */
+/** OTP entry steps for a locked (private) section; reset whenever the dialog closes. */
 type PrivateUnlock = {
   category: Category;
-  stage: 'enter' | 'set';
+  mobile: string;
   pin: string;
-  /** Confirmation field, used only while setting a PIN. */
-  confirm: string;
   busy: boolean;
   error: string | null;
 };
 
-export default function EmployeePassport({ employee, tenantId = 'demo-tenant', site, companyName, onBack, onClose, history = {}, profileQrPath = '/' }: {
+export default function EmployeePassport({ employee, site, companyName, onBack, onClose, history = {}, profileQrPath, previewPersonal = false, previewLogin = false }: {
   employee: Employee;
   site: Site | null;
   companyName?: string | null;
   onBack: () => void;
   onClose: () => void;
   history?: PassportHistory;
-  /** Tenant that owns the PIN entry; a PIN never unlocks another tenant's employee. */
-  tenantId?: string;
+  /** Display-only state for the isolated development preview. */
+  previewPersonal?: boolean;
+  /** Opens the verification screen only in the isolated development preview. */
+  previewLogin?: boolean;
+  /** Legacy OTP gateway is not used by PIN login. Server PIN authentication is not connected. */
+  privateAccess?: PrivateAccessGateway | null;
   /**
    * Path the footer QR points to (on this app's origin) followed by ?emp=<Employee ID>.
-   * Default '/' keeps the URL identical to the home page; the design-preview route passes
+   * Defaults to the current portal path; the design-preview route passes
    * '/passport-preview' so its demo QR reopens the demo search rather than the real app.
    */
   profileQrPath?: string;
@@ -193,27 +172,32 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
   const [toast, setToast] = useState('');
   const [generatedAt] = useState(() => new Date());
   const [qrUrl, setQrUrl] = useState('');
-  const [unlock, setUnlock] = useState<PrivateUnlock | null>(null);
-  // Salary Slip gets its own screen: month picker plus a PDF per month, not a flat table.
+  const [unlock, setUnlock] = useState<PrivateUnlock | null>(previewLogin ? { category: 'personalAccess', mobile: '', pin: '', busy: false, error: null } : null);
+  const [personalOpen, setPersonalOpen] = useState(previewPersonal);
   const [salaryOpen, setSalaryOpen] = useState(false);
+  // Preview state only: production private data must be authorized and fetched server-side.
+  const [personalVerified, setPersonalVerified] = useState(previewPersonal);
 
   // The QR holds a URL on the home page (no extra route like /safety-passport): a scan
   // lands on {origin}/?emp=… and the app auto-opens THIS employee's profile, no typing.
   useEffect(() => {
-    setQrUrl(`${window.location.origin}${profileQrPath}?emp=${encodeURIComponent(employee.empNo)}`);
+    const url = new URL(profileQrPath || window.location.pathname, window.location.origin);
+    url.searchParams.set('emp', employee.empNo);
+    setQrUrl(url.toString());
   }, [employee.empNo, profileQrPath]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (unlock) setUnlock(null);
+      else if (personalOpen) setPersonalOpen(false);
       else if (salaryOpen) setSalaryOpen(false);
       else if (activeCategory) setActiveCategory(null);
       else onClose();
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [unlock, salaryOpen, activeCategory, onClose]);
+  }, [unlock, personalOpen, salaryOpen, activeCategory, onClose]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 2600);
@@ -249,7 +233,12 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
     icon: row.icon ?? UserRound
   }));
 
-  const allRows = activeCategory ? history[activeCategory] ?? [] : [];
+  function categoryRows(category: Category): HistoryRow[] | undefined {
+    const aliases: Partial<Record<Category, { source: Category; tag: string }>> = { grievance: { source: 'grievanceSpeakUp', tag: 'grievance' }, speakUp: { source: 'grievanceSpeakUp', tag: 'speak up' }, suggestion: { source: 'feedbackSuggestion', tag: 'suggestion' }, feedback: { source: 'feedbackSuggestion', tag: 'feedback' } };
+    const alias = aliases[category];
+    return alias ? history[alias.source]?.filter(row => row.tag?.trim().toLowerCase() === alias.tag) : history[category];
+  }
+  const allRows = activeCategory ? categoryRows(activeCategory) ?? [] : [];
   const statuses = [...new Set(allRows.map((row) => row.status))];
   const filtered = allRows
     .filter((row) => (filter === 'All statuses' || row.status === filter)
@@ -265,81 +254,33 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
   const trainingRows = useMemo(() => (history.training ?? []).slice(0, 3), [history.training]);
 
   function openHistory(category: Category) {
-    setSearch(''); setFilter('All statuses'); setSort('Newest first'); setPage(0);
     if (category === 'salarySlip') { setSalaryOpen(true); return; }
+    setSearch(''); setFilter('All statuses'); setSort('Newest first'); setPage(0);
     setActiveCategory(category);
   }
 
-  /**
-   * Locked cards never open directly. The first time, the worker sets a 4–6 digit PIN; after
-   * that the same PIN opens the card. There is no SMS and no OTP anywhere in this flow.
-   *
-   * A PIN the worker chooses is a secret; a date of birth is not — colleagues celebrate it and
-   * HR forms print it. That is the whole reason this is a PIN and not a "security question".
-   */
   function requestPrivateSection(category: Category) {
-    const exists = Boolean(readStoredPin(tenantId, employee.empNo));
-    setUnlock({ category, stage: exists ? 'enter' : 'set', pin: '', confirm: '', busy: false, error: null });
+    setUnlock({ category, mobile: '', pin: '', busy: false, error: null });
   }
 
-  /** Set the PIN for the first time. Both fields must match and pass the format check. */
-  async function setPin() {
+  function submitPersonalLogin() {
     if (!unlock || unlock.busy) return;
-    const formatError = pinFormatError(unlock.pin);
-    if (formatError) { setUnlock({ ...unlock, error: formatError }); return; }
-    if (unlock.pin !== unlock.confirm) {
-      setUnlock({ ...unlock, error: 'The two PINs do not match.' });
+    if (!validRegisteredMobile(unlock.mobile)) {
+      setUnlock({ ...unlock, error: 'Enter a valid registered mobile number.' });
       return;
     }
-    setUnlock({ ...unlock, busy: true, error: null });
-    const stored = await createStoredPin(unlock.pin);
-    if (!stored || !saveStoredPin(tenantId, employee.empNo, stored)) {
-      setUnlock((current) => current && {
-        ...current, busy: false,
-        error: 'This device cannot store a PIN securely (private mode or storage disabled). Your record stays locked.'
-      });
+    if (!/^(?=.{6,8}$)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S+$/.test(unlock.pin)) {
+      setUnlock({ ...unlock, error: 'Secret PIN must be 6–8 characters with uppercase, lowercase, a number and a special character.' });
       return;
     }
-    // The PIN is now the local verifier for this employee; attempts start clean.
-    saveAttempts(tenantId, employee.empNo, CLEARED_ATTEMPTS);
-    const { category } = unlock;
+    // Never treat client-side checks as authentication on the live portal.
+    if (process.env.NODE_ENV !== 'development' || !previewLogin) {
+      setUnlock({ ...unlock, pin: '', error: 'Personal login is not connected yet.' });
+      return;
+    }
     setUnlock(null);
-    setToast('PIN set. Use it next time to open your private records.');
-    openHistory(category);
-  }
-
-  /** Check a PIN, honouring the lockout and the failed-attempt counter. */
-  async function enterPin() {
-    if (!unlock || unlock.busy) return;
-    const attempts = readAttempts(tenantId, employee.empNo);
-    if (isLockedOut(attempts)) {
-      const minutes = lockoutMinutesLeft(attempts);
-      setUnlock({ ...unlock, error: `Too many wrong PINs. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
-      return;
-    }
-    if (!isValidPinFormat(unlock.pin)) {
-      setUnlock({ ...unlock, error: pinFormatError(unlock.pin) ?? 'Enter your PIN.' });
-      return;
-    }
-    setUnlock({ ...unlock, busy: true, error: null });
-    const stored = readStoredPin(tenantId, employee.empNo);
-    const ok = await verifyPin(unlock.pin, stored);
-    if (!ok) {
-      const next = registerFailedAttempt(readAttempts(tenantId, employee.empNo));
-      saveAttempts(tenantId, employee.empNo, next);
-      const left = MAX_PIN_ATTEMPTS - next.failed;
-      setUnlock((current) => current && {
-        ...current, busy: false, pin: '',
-        error: next.failed === 0
-          ? `Too many wrong PINs. Locked for ${lockoutMinutesLeft(next)} minutes.`
-          : `Wrong PIN. ${Math.max(left, 0)} attempt${left === 1 ? '' : 's'} left.`
-      });
-      return;
-    }
-    saveAttempts(tenantId, employee.empNo, CLEARED_ATTEMPTS);
-    const { category } = unlock;
-    setUnlock(null);
-    openHistory(category);
+    setPersonalVerified(true);
+    setPersonalOpen(true);
   }
 
   async function copyPassNumber() {
@@ -373,12 +314,12 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
     } finally { setDownloading(false); }
   }
 
-  return <div className="passport-overlay" role="dialog" aria-modal="true" aria-label={T('Employee Safety Passport')}>
+  return <div className="passport-overlay" role="dialog" aria-modal="true" aria-label="Employee Safety Passport">
     <div className="passport-scroll">
       <div className="passport-toolbar">
-        <button type="button" onClick={onBack}><ArrowLeft size={16} /> {T('Search another employee')}</button>
-        <span>{T('EMPLOYEE DIRECTORY')} <span aria-hidden="true">/</span> {T('SAFETY PASSPORT')}</span>
-        <button type="button" className="passport-close" onClick={onClose} aria-label={T('Close employee profile')}><X size={19} /></button>
+        <button type="button" className="passport-search-back" onClick={onBack}><ArrowLeft size={16} /> {T('Search another employee')}</button>
+        <span>EMPLOYEE DIRECTORY <span aria-hidden="true">/</span> SAFETY PASSPORT</span>
+        <div className="passport-toolbar-actions"><button type="button" className="passport-personal-button" onClick={() => { if (personalVerified) setPersonalOpen(true); else requestPrivateSection('personalAccess'); }}><Lock size={15} /> Employee Personal</button><button type="button" className="passport-close" onClick={onClose} aria-label={T('Close employee profile')}><X size={19} /></button></div>
       </div>
 
       {downloadError && <p className="passport-download-error" role="alert">{downloadError}</p>}
@@ -390,8 +331,8 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
             <div className="pp-hero-main">
               <span className="pp-hero-icon"><IdCard size={24} /></span>
               <div>
-                <h1>{T('Employee Safety Passport')}</h1>
-                <p>{T('Digital safety credential & records portal')}</p>
+                <h1>Employee Safety Passport</h1>
+                <p>Digital safety credential &amp; records portal</p>
               </div>
             </div>
             <div className={`pp-hero-status ${isActive ? '' : 'is-inactive'}`}>
@@ -437,8 +378,8 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
                   <div className="pp-card-head">
                     <span className="pp-head-icon blue"><UserRound size={17} /></span>
                     <div className="pp-head-copy">
-                      <h3 id="pp-details-title">{T('Personal Details')}</h3>
-                      <p>{T('Directory-approved employee information')}</p>
+                      <h3 id="pp-details-title">Personal Details</h3>
+                      <p>Directory-approved employee information</p>
                     </div>
                     <span className="pp-head-note"><Lock size={12} /> Privacy protected</span>
                   </div>
@@ -455,40 +396,40 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
                   <div className="pp-card-head">
                     <span className="pp-head-icon blue"><ClipboardCheck size={17} /></span>
                     <div className="pp-head-copy">
-                      <h3 id="pp-summary-title">{T('Safety Record Summary')}</h3>
-                      <p>{T('Overview of logged safety metrics & activities')}</p>
+                      <h3 id="pp-summary-title">Safety Record Summary</h3>
+                      <p>Overview of logged safety metrics &amp; activities</p>
                     </div>
-                    <span className="pp-head-note">{T('Not connected')}</span>
+                    <span className="pp-head-note">Not connected</span>
                   </div>
                   <div className="pp-kpi-grid">
                     {SUMMARY_CARDS.map((category) => {
                       const config = CATEGORY[category];
                       const Icon = config.icon;
                       // A locked category is privacy-protected: records may exist, but the
-                      // passport shows no count; the card opens the PIN gate, not the table.
+                      // passport shows no count; the card opens an OTP gate, not the table.
                       const rows = config.locked ? undefined : history[category];
                       return config.locked
-                        ? <button key={category} type="button" className={`pp-kpi ${config.tone} is-locked`} onClick={() => requestPrivateSection(category)} aria-haspopup="dialog" aria-label={T('{name} · private — enter your PIN to view', { name: config.label })}>
+                        ? <button key={category} type="button" className={`pp-kpi ${config.tone} is-locked`} onClick={() => requestPrivateSection(category)} aria-haspopup="dialog" aria-label={`${config.label} · private — verify your registered mobile by OTP to view`}>
                           <span className="pp-kpi-top">
                             <span className="pp-kpi-icon"><Icon size={15} /></span>
                             <span className="pp-kpi-badge"><Lock size={10} aria-hidden="true" /></span>
                           </span>
                           <span className="pp-kpi-value">🔒</span>
                           <span className="pp-kpi-label">{config.label}</span>
-                          <span className="pp-kpi-caption">{T('Tap to open with your PIN')}</span>
+                          <span className="pp-kpi-caption">Tap to verify & view</span>
                         </button>
-                        : <button key={category} type="button" className={`pp-kpi ${config.tone}`} onClick={() => openHistory(category)} aria-label={T('Open {name} records', { name: config.label })}>
+                        : <button key={category} type="button" className={`pp-kpi ${config.tone}`} onClick={() => openHistory(category)} aria-label={`Open ${config.label} records`}>
                           <span className="pp-kpi-top">
                             <span className="pp-kpi-icon"><Icon size={15} /></span>
                             <span className="pp-kpi-badge">{rows ? config.badge : null}</span>
                           </span>
                           <span className="pp-kpi-value">{rows ? String(rows.length).padStart(2, '0') : '—'}</span>
                           <span className="pp-kpi-label">{config.label}</span>
-                          <span className="pp-kpi-caption">{rows ? config.caption : T('Requires staff access')}</span>
+                          <span className="pp-kpi-caption">{rows ? config.caption : 'Requires staff access'}</span>
                         </button>;
                     })}
                   </div>
-                  <p className="pp-note"><Lock size={14} /> {T('Feedback & Suggestion, Grievance & Speak Up, the Consequence Record and your Salary Slip are private: they open only with the PIN you set on this device. Other record counts are personal performance data — public search shows none.')}</p>
+                  <p className="pp-note"><Lock size={14} /> Personal record counts are not shown in public search.</p>
                 </section>
               </div>
 
@@ -497,17 +438,17 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
                   <div className="pp-card-head">
                     <span className="pp-head-icon blue"><GraduationCap size={17} /></span>
                     <div className="pp-head-copy">
-                      <h3 id="pp-training-title">{T('Latest Training Records')}</h3>
-                      <p>{T('Completed safety sessions')}</p>
+                      <h3 id="pp-training-title">Latest Training Records</h3>
+                      <p>Completed safety sessions</p>
                     </div>
-                    <button type="button" className="pp-link" onClick={() => openHistory('training')}>{T('View all')} <ChevronRight size={12} /></button>
+                    <button type="button" className="pp-link" onClick={() => openHistory('training')}>View all <ChevronRight size={12} /></button>
                   </div>
                   <div className="pp-training-list">
                     {trainingRows.length ? trainingRows.map((row, index) => <div className="pp-training-row" key={row.id ?? `${row.date}-${row.title}-${index}`}>
                       <span className="pp-training-icon"><GraduationCap size={16} /></span>
                       <div><b>{row.title}</b><small>{row.date}</small></div>
                       <span className="pp-status">{row.status}</span>
-                    </div>) : <div className="pp-empty"><GraduationCap size={22} /><b>{T('No training records connected')}</b><span>{T('Training history is not linked to public lookup yet. Nothing is inferred from an Employee ID.')}</span></div>}
+                    </div>) : <div className="pp-empty"><GraduationCap size={22} /><b>No training records connected</b><span>Training history is not linked to public lookup yet. Nothing is inferred from an Employee ID.</span></div>}
                   </div>
                 </section>
 
@@ -521,7 +462,7 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
           </div>
 
           <footer className="pp-footer">
-            <div className="pp-qr">{qrUrl ? <QRCodeSVG value={qrUrl} size={60} marginSize={0} title="Scan to open this profile" aria-label="QR code — scanning opens this employee's profile" /> : <ShieldCheck size={42} />}</div>
+            <div className="pp-qr">{qrUrl ? <QRCodeSVG value={qrUrl} size={76} marginSize={2} title="Scan to open this profile" aria-label="QR code — scanning opens this employee's profile" /> : <span className="pp-qr-loading">QR loading…</span>}</div>
             <div className="pp-footer-person">
               <b>{employee.empNo}</b>
               <strong>{employee.name}</strong>
@@ -531,7 +472,7 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
             <div className="pp-footer-meta">
               <span><CalendarDays size={13} /> Generated on</span>
               <time dateTime={generatedAt.toISOString()}>{formatPassportDate(generatedAt)}</time>
-              <b>{T('Powered by')} <em>Safex</em></b>
+              <b>Powered by <em>Safex</em></b>
             </div>
           </footer>
           <p className="pp-footline">{employer} · Employee Safety Management System · Generated from the Safex employee directory</p>
@@ -539,108 +480,48 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
       </div>
     </div>
 
+    {personalOpen && <div className="personal-page-overlay" role="dialog" aria-modal="true" aria-labelledby="personal-title">
+      <div className="personal-page">
+        <header className="personal-page-header"><div><span>EMPLOYEE SAFETY PASSPORT</span><h2 id="personal-title">Employee Personal</h2><p>Private records for {employee.name}</p></div><button type="button" onClick={() => setPersonalOpen(false)} aria-label="Close personal page"><X size={20} /></button></header>
+        <div className="personal-page-body"><div className="personal-page-intro"><span><Lock size={19} /></span><div><h3>Your personal records</h3><p>Select a section to view its records.</p></div></div>
+          <div className="personal-page-grid">{(['salarySlip', 'grievance', 'suggestion', 'feedback', 'speakUp', 'consequence'] as Category[]).map(category => { const Icon = CATEGORY[category].icon; return <button type="button" key={category} onClick={() => { setPersonalOpen(false); if (personalVerified) openHistory(category); }}><span className="personal-page-icon"><Icon size={20} /></span><span className="personal-page-label"><b>{CATEGORY[category].label}</b><small>View records</small></span><ChevronRight size={18} /></button>; })}</div>
+        </div>
+        <footer className="personal-page-footer"><span><Lock size={14} /> Private employee information</span><button type="button" className="personal-logout" onClick={() => { setPersonalVerified(false); setPersonalOpen(false); setActiveCategory(null); setSalaryOpen(false); setUnlock(null); }}><LogOut size={15} /> Log out</button></footer>
+      </div>
+    </div>}
+
     {unlock && <div className="pp-private-overlay" role="dialog" aria-modal="true" aria-labelledby="pp-private-title">
       <div className="pp-private-dialog">
         <header className="pp-private-head">
           <span className="pp-private-icon"><KeyRound size={18} aria-hidden="true" /></span>
           <div className="pp-private-head-copy">
-            <span className="pp-private-eyebrow">PRIVATE SECTION · {T(CATEGORY[unlock.category].label)}</span>
-            <h2 id="pp-private-title">{unlock.stage === 'set' ? T('Set a PIN to protect your records') : T('Enter your PIN')}</h2>
+            <span className="pp-private-eyebrow">PRIVATE SECTION · {CATEGORY[unlock.category].label}</span>
+            <h2 id="pp-private-title">Login with Mobile No</h2>
           </div>
-          <button type="button" className="pp-private-close" onClick={() => setUnlock(null)} aria-label={T('Close verification')}><X size={18} /></button>
+          <button type="button" className="pp-private-close" onClick={() => setUnlock(null)} aria-label="Close verification"><X size={18} /></button>
         </header>
-        <p className="pp-private-lead">
-          {unlock.stage === 'set'
-            ? T('{name} records are private. Choose a 4–6 digit PIN. Only you will know it — there is no SMS and no OTP.', { name: T(CATEGORY[unlock.category].label) })
-            : T('Enter the PIN you chose to open your {name} records.', { name: T(CATEGORY[unlock.category].label) })}
-        </p>
-
-        {unlock.stage === 'set' ? (
-          <>
-            <label className="pp-private-label">
-              <span>{T('New PIN')}</span>
-              <span className="pp-private-input-row">
-                <KeyRound size={17} aria-hidden="true" />
-                <input
-                  className="pp-private-input pp-private-otp"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  type="password"
-                  maxLength={6}
-                  value={unlock.pin}
-                  onChange={(event) => setUnlock({ ...unlock, pin: event.target.value.replace(/\D/g, ''), error: null })}
-                  placeholder="••••"
-                  aria-label={T('New PIN')}
-                  autoFocus
-                />
-              </span>
-            </label>
-            <label className="pp-private-label">
-              <span>{T('Confirm PIN')}</span>
-              <input
-                className="pp-private-input pp-private-otp"
-                inputMode="numeric"
-                autoComplete="new-password"
-                type="password"
-                maxLength={6}
-                value={unlock.confirm}
-                onChange={(event) => setUnlock({ ...unlock, confirm: event.target.value.replace(/\D/g, ''), error: null })}
-                placeholder="••••"
-                aria-label={T('Confirm PIN')}
-              />
-            </label>
-            <p className="pp-private-unavailable" role="status"><Lock size={13} aria-hidden="true" /> {T('A PIN is not a date of birth: nobody else at the site can guess it. Keep it to yourself — the safety team cannot see it either.')}</p>
-          </>
-        ) : (
-          <label className="pp-private-label">
-            <span>{T('PIN')}</span>
-            <input
-              className="pp-private-input pp-private-otp"
-              inputMode="numeric"
-              autoComplete="current-password"
-              type="password"
-              maxLength={6}
-              value={unlock.pin}
-              onChange={(event) => setUnlock({ ...unlock, pin: event.target.value.replace(/\D/g, ''), error: null })}
-              placeholder="••••"
-              aria-label={T('PIN')}
-              autoFocus
-            />
-          </label>
-        )}
-
+        <p className="pp-private-lead">Enter your registered mobile number and secret PIN to access your personal records.</p>
+        <label className="pp-private-label"><span>Registered mobile number</span><span className="pp-private-input-row"><Smartphone size={17} aria-hidden="true" /><input className="pp-private-input" inputMode="tel" autoComplete="tel-national" maxLength={14} value={unlock.mobile} onChange={event => setUnlock({ ...unlock, mobile: event.target.value.replace(/[^\d+\s]/g, ''), error: null })} placeholder="Enter registered mobile number" /></span></label>
+        <label className="pp-private-label"><span>Secret PIN</span><span className="pp-private-input-row"><KeyRound size={17} aria-hidden="true" /><input className="pp-private-input" type="password" autoComplete="current-password" minLength={6} maxLength={8} value={unlock.pin} onChange={event => setUnlock({ ...unlock, pin: event.target.value, error: null })} placeholder="Enter your secret PIN" /></span><small>6–8 characters, including uppercase, lowercase, a number and a special character.</small></label>
+        {process.env.NODE_ENV === 'development' && previewLogin ? <p className="pp-preview-otp">Design preview only — use sample details, not your real PIN.</p> : <p className="pp-private-unavailable" role="status"><Lock size={13} aria-hidden="true" /> Personal login is not connected yet.</p>}
         {unlock.error && <p className="pp-private-error" role="alert">{unlock.error}</p>}
-        <div className="pp-private-actions">
-          {unlock.stage === 'set'
-            ? <button type="button" className="pp-private-primary" disabled={unlock.busy || unlock.pin.length < 4 || unlock.confirm.length < 4} onClick={() => void setPin()}><KeyRound size={16} aria-hidden="true" /> {unlock.busy ? T('Saving…') : T('Save PIN & open')}</button>
-            : <button type="button" className="pp-private-primary" disabled={unlock.busy || unlock.pin.length < 4} onClick={() => void enterPin()}><KeyRound size={16} aria-hidden="true" /> {unlock.busy ? T('Checking…') : T('Unlock {name}', { name: T(CATEGORY[unlock.category].label) })}</button>}
-        </div>
-        <p className="pp-private-footnote">{T('Forgot your PIN? Ask the safety team to reset it from the admin console.')}</p>
+        <button type="button" className="pp-private-primary" onClick={submitPersonalLogin}>Submit</button>
       </div>
     </div>}
 
-    {salaryOpen && <SalarySlipDialog
-      rows={history.salarySlip ?? []}
-      employeeName={employee.name}
-      employeeNo={employee.empNo}
-      designation={employee.designation || '—'}
-      department={employee.department || '—'}
-      companyName={employer}
-      siteName={site?.name ?? 'Site not selected'}
-      onClose={() => setSalaryOpen(false)}
-    />}
+    {salaryOpen && <SalarySlipDialog rows={history.salarySlip ?? []} employeeName={employee.name} employeeNo={employee.empNo} designation={employee.designation || '—'} department={employee.department || '—'} companyName={employer} siteName={site?.name ?? 'Site not selected'} onClose={() => setSalaryOpen(false)} />}
 
     {activeCategory && active && <div className="passport-record-overlay" role="dialog" aria-modal="true" aria-labelledby="passport-record-title">
       <div className="passport-record-dialog">
         <header>
           <span className={`passport-record-icon ${active.tone}`}><active.icon size={21} /></span>
-          <div><span>{T('EMPLOYEE PASSPORT / RECORDS')}</span><h2 id="passport-record-title">{active.label}</h2></div>
-          <button type="button" aria-label={T('Close records')} onClick={() => setActiveCategory(null)}><X size={20} /></button>
+          <div><span>EMPLOYEE PASSPORT / RECORDS</span><h2 id="passport-record-title">{active.label}</h2></div>
+          <button type="button" aria-label="Close records" onClick={() => setActiveCategory(null)}><X size={20} /></button>
         </header>
         <div className="passport-record-tools">
-          <label><Search size={16} /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder={T('Search records…')} aria-label={T('Search records')} /></label>
-          <label><SlidersHorizontal size={15} /><select aria-label={T('Filter by status')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }}><option>{T('All statuses')}</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label>
-          <label><ArrowDown size={15} /><select aria-label={T('Sort records')} value={sort} onChange={(event) => setSort(event.target.value)}><option>{T('Newest first')}</option><option>{T('Oldest first')}</option></select></label>
+          <label><Search size={16} /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search records…" aria-label="Search records" /></label>
+          <label><SlidersHorizontal size={15} /><select aria-label="Filter by status" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }}><option>All statuses</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label>
+          <label><ArrowDown size={15} /><select aria-label="Sort records" value={sort} onChange={(event) => setSort(event.target.value)}><option>Newest first</option><option>Oldest first</option></select></label>
         </div>
         <div className="passport-table-scroll">
           <table>
@@ -653,7 +534,7 @@ export default function EmployeePassport({ employee, tenantId = 'demo-tenant', s
             </tr>) : <tr><td colSpan={active.columns.length} className="passport-table-empty"><Lock size={20} /> {allRows.length
                 ? 'No matching records.'
                 : active.locked
-                  ? `No ${active.label.toLowerCase()} records are linked to your Employee ID.`
+                  ? (categoryRows(activeCategory) === undefined ? 'Records are not connected yet.' : `No ${active.label.toLowerCase()} records are linked to your Employee ID.`)
                   : 'Records for this category are not connected yet. No sample history is shown.'}</td></tr>}</tbody>
           </table>
         </div>

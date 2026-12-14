@@ -1,15 +1,14 @@
 'use client';
 
 import {
-  AlertTriangle, ArrowLeft, Bell, BookOpen, Building2, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock3,
+  AlertTriangle, ArrowLeft, Bell, BookOpen, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock3,
   Eye, FileText, FolderOpen, Globe2, GraduationCap, Home, Lightbulb, LockKeyhole, MapPin,
   Monitor, Mic, Moon, MoreHorizontal, Palette, PhoneCall, Shield, ShieldAlert,
   Smartphone, Sun, UserRound, X, Zap, MessageSquare
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { forSelectedSite, initialSiteId, siteStorageKey } from '@/lib/site-selection';
-import { departmentsForSite, matchesDepartment } from '@/lib/department-filter';
-import { DEMO_DOCUMENTS, DEMO_EMPLOYEES, DEMO_FEED, DEMO_PASSPORT_HISTORY, DEMO_RECOGNITIONS, DEMO_REPORTS, DEMO_SITES, demoDirectory } from '@/lib/demo-fixture';
+import { DEMO_FEED, DEMO_RECOGNITIONS, DEMO_REPORTS, DEMO_SITES } from '@/lib/demo-fixture';
 import { portalName } from '@/lib/portal-branding';
 import { pendingReports, queueReport, syncQueuedReports, type ReportSender } from '@/lib/offline-report-queue';
 import { SAFETY_ALERTS, SAFETY_ALERT_FILTERS, type SafetyAlert, type SafetyAlertCategory } from '@/lib/safety-alerts';
@@ -19,13 +18,12 @@ import { LANGUAGES, LANGUAGE_LOCALE } from '@/lib/i18n';
 import { appendResourceQuery } from '@/lib/safe-url';
 import LanguageStrip from './components/LanguageStrip';
 import { useI18n } from './components/I18nProvider';
-import ReportWorkflow, { severityText, type ReportSubmission } from './components/ReportWorkflow';
+import ReportWorkflow, { type ReportSubmission } from './components/ReportWorkflow';
 import TrainingPortal from './components/TrainingPortal';
-import DepartmentFilter from './components/DepartmentFilter';
 import ProfileSearchDialog from './components/ProfileSearchDialog';
 import { DocumentVaultGrid, type VaultCategoryId, type VaultDocument } from './components/DocumentVault';
 import { VaultShelf } from './components/VaultShelf';
-import LoggedReports, { type LoggedReport } from './components/LoggedReports';
+import LoggedReports from './components/LoggedReports';
 import RewardCarousel, { type RecognitionGalleryItem } from './components/RewardCarousel';
 import { FeedArchivePage, HomeFeedDetailDialog } from './components/HomeFeedViews';
 import { useSafexBootstrap } from './components/useSafexBootstrap';
@@ -88,40 +86,29 @@ function getUpcomingEventStatus(value: string): 'Today' | 'Tomorrow' | 'Upcoming
 export default function SafexHome() {
   const { language, setLanguage, T } = useI18n();
   // Tenant details are supplied by the public portal route when it is configured.
-  const { ready: directoryReady, directory, directoryMode, directoryReason, employeeCount } = useSafexBootstrap();
+  const { ready: directoryReady, tenantId, companySlug, sites, directory, companyName, directoryMode, directoryReason, employeeCount } = useSafexBootstrap();
+  // Derive the portal name only from the selected tenant's supplied company name.
+  const brandCompanyName = (companyName ?? '').trim();
+  const company = brandingFor(brandCompanyName);
+  const appName = portalName(companyName);
   const locale = LANGUAGE_LOCALE[language];
-  /**
-   * FRONTEND-ONLY BUILD. No backend or database is connected, so the app runs on the sample
-   * data in lib/demo-fixture.ts: one demo location (West Bokaro), its employees and content.
-   * Remove the fixture and restore a tenant source when the database is wired back in.
-   */
-  const demoChecked = true;
+  // TEMPORARY DEMO MODE: ?demo=1 in the URL (development builds only) runs the home
+  // experience on lib/demo-fixture.ts sample data so site filtering, the View Reports
+  // dropdown and the hero banner can be tested before the database connects. Removed
+  // before production together with the fixture file.
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoChecked, setDemoChecked] = useState(process.env.NODE_ENV !== 'development');
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [page, setPage] = useState<PageKey>('home');
   const [accountReturnPage, setAccountReturnPage] = useState<PageKey>('home');
   const [reportOrigin, setReportOrigin] = useState<'home' | 'picker'>('home');
   const [recognitions] = useState<RecognitionGalleryItem[] | null>(null);
-  // Demo reports start from the fixture and grow as the review form is submitted, so the
-  // "View Reports" list proves the whole path without a server.
-  const [demoReports, setDemoReports] = useState<LoggedReport[]>(DEMO_REPORTS);
   // Empty preview content for the vault and home feed.
-  const [vaultDocuments] = useState<VaultDocument[]>(DEMO_DOCUMENTS);
+  const [vaultDocuments] = useState<VaultDocument[]>([]);
   const [contentFeed] = useState<HomeFeedItem[]>([]);
-  const displaySites = DEMO_SITES;
-  const displayFeed = DEMO_FEED;
-  const displayRecognitions = DEMO_RECOGNITIONS;
-  /**
-   * Report queueing is tenant-scoped, so the demo uses a fixed placeholder ID. Queued demo
-   * reports therefore never mix with a real tenant's queue once the database is connected.
-   */
-  const activeTenantId = 'demo-tenant';
-  // Local directory so the report form's employee lookup answers without a server.
-  const activeDirectory = useMemo(() => demoDirectory(), []);
-  // Demo company identity until a tenant source supplies the real one.
-  const appCompanyName = 'Emveess (Demo)';
-  const brandCompanyName = (appCompanyName ?? '').trim();
-  const company = brandingFor(brandCompanyName);
-  const appName = portalName(appCompanyName);
+  const displaySites = demoMode ? DEMO_SITES : sites;
+  const displayFeed = demoMode ? DEMO_FEED : contentFeed;
+  const displayRecognitions = demoMode ? DEMO_RECOGNITIONS : recognitions;
   const [siteId, setSiteId] = useState('');
   const [siteReady, setSiteReady] = useState(false);
   const [siteDialog, setSiteDialog] = useState(false);
@@ -129,8 +116,6 @@ export default function SafexHome() {
   const [siteReturnPage, setSiteReturnPage] = useState<PageKey>('home');
   const [lifeRuleOpen, setLifeRuleOpen] = useState(false);
   const [lifeRuleSite, setLifeRuleSite] = useState<Site | null>(null);
-  /** Department filter inside the Life Saving Rules modal. null = every department + site-wide. */
-  const [lifeRuleDept, setLifeRuleDept] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [palette, setPalette] = useState<PaletteName>('safex');
   const [reportType, setReportType] = useState<ReportType | null>(null);
@@ -183,45 +168,12 @@ export default function SafexHome() {
   const sosDialHref = telHref(sosNumber);
   const isSingleSite = displaySites.length === 1;
   const selectedRules = currentSite?.lifeSavingRules ?? [];
-  /** Departments published for the selected site — every site-scoped drop-down reads this. */
-  const siteDepartments = useMemo(
-    () => departmentsForSite(currentSite?.departments, currentSite?.id),
-    [currentSite?.departments, currentSite?.id]
-  );
   // Hero counters come from the tenant data source for the selected site only.
   const siteStats = currentSite?.stats ?? null;
   const statFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   // Until the tenant database supplies stats, every counter shows zero instead of fake numbers.
   const formatStat = useCallback((value: number | null | undefined) => statFormatter.format(value ?? 0), [statFormatter]);
   const siteRecognitions = useMemo(() => displayRecognitions === null ? null : forSelectedSite(displayRecognitions, currentSite?.id), [displayRecognitions, currentSite?.id]);
-
-  /**
-   * Life Saving Rules for the modal, split so a worker reads their own department's rules
-   * first and the site-wide rules after. A department filter narrows the list to that
-   * department plus the site-wide rules, which always apply.
-   */
-  const lifeRuleGroups = useMemo(() => {
-    const rules = lifeRuleSite?.lifeSavingRules ?? [];
-    const visible = rules.filter((rule) => {
-      const dept = rule.scope === 'department' ? rule.department ?? null : null;
-      if (lifeRuleDept && dept && !matchesDepartment(dept, lifeRuleDept)) return false;
-      return true;
-    });
-    const departments = new Map<string, typeof visible>();
-    const siteWide: typeof visible = [];
-    for (const rule of visible) {
-      const dept = rule.scope === 'department' ? (rule.department ?? '').trim() : '';
-      if (!dept) { siteWide.push(rule); continue; }
-      const bucket = departments.get(dept);
-      if (bucket) bucket.push(rule);
-      else departments.set(dept, [rule]);
-    }
-    return {
-      siteWide,
-      departments: [...departments.entries()].sort(([a], [b]) => a.localeCompare(b)),
-      total: visible.length
-    };
-  }, [lifeRuleSite, lifeRuleDept]);
 
   useEffect(() => {
     try {
@@ -253,23 +205,30 @@ export default function SafexHome() {
     };
   }, []);
 
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      if (new URLSearchParams(window.location.search).has('demo')) setDemoMode(true);
+      setDemoChecked(true);
+    }
+  }, []);
+
   // A site choice is remembered on this device for this tenant, not shared across tenants.
   const lastTenantRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!directoryReady || !demoChecked) return;
-    const scopeKey = activeTenantId;
+    const scopeKey = `${tenantId ?? ''}|${demoMode ? 'demo' : 'live'}`;
     if (siteReady && lastTenantRef.current === scopeKey) return;
     lastTenantRef.current = scopeKey;
     let savedId: string | null = null;
-    try { if (activeTenantId) savedId = localStorage.getItem(siteStorageKey(activeTenantId)); }
+    try { if (tenantId) savedId = localStorage.getItem(siteStorageKey(tenantId)); }
     catch { /* Without storage, a multi-site tenant will need to choose again. */ }
     const selectedSite = initialSiteId(savedId, displaySites);
     if (selectedSite) {
       setSiteId(selectedSite);
       setSiteDraft(selectedSite);
       setSiteDialog(false);
-      if (displaySites.length === 1 && activeTenantId) {
-        try { localStorage.setItem(siteStorageKey(activeTenantId), selectedSite); } catch { /* The selection still applies for this visit. */ }
+      if (displaySites.length === 1 && tenantId) {
+        try { localStorage.setItem(siteStorageKey(tenantId), selectedSite); } catch { /* The selection still applies for this visit. */ }
       }
     } else {
       setSiteId('');
@@ -277,18 +236,18 @@ export default function SafexHome() {
       setSiteDialog(true);
     }
     setSiteReady(true);
-  }, [directoryReady, demoChecked, siteReady, displaySites, activeTenantId]);
+  }, [directoryReady, demoChecked, siteReady, displaySites, tenantId, demoMode]);
 
   useEffect(() => {
-    if (!activeTenantId) { setPendingReportCount(null); return; }
+    if (!tenantId) { setPendingReportCount(null); return; }
     let active = true;
     let running = false;
     async function refreshQueue() {
       if (running) return;
       running = true;
       try {
-        if (REPORT_SENDER && navigator.onLine) await syncQueuedReports(activeTenantId!, REPORT_SENDER);
-        const entries = await pendingReports(activeTenantId!);
+        if (REPORT_SENDER && navigator.onLine) await syncQueuedReports(tenantId!, REPORT_SENDER);
+        const entries = await pendingReports(tenantId!);
         if (active) setPendingReportCount(entries.length);
       } catch { if (active) setPendingReportCount(null); }
       finally { running = false; }
@@ -296,7 +255,7 @@ export default function SafexHome() {
     void refreshQueue();
     window.addEventListener('online', refreshQueue);
     return () => { active = false; window.removeEventListener('online', refreshQueue); };
-  }, [activeTenantId]);
+  }, [tenantId]);
 
   useEffect(() => { document.title = appName; }, [appName]);
 
@@ -386,7 +345,7 @@ export default function SafexHome() {
     if (!valid) return;
     setSiteId(valid.id);
     setSiteDraft(valid.id);
-    try { if (activeTenantId) localStorage.setItem(siteStorageKey(activeTenantId), valid.id); } catch { /* Choice lasts only until this page is closed. */ }
+    try { if (tenantId) localStorage.setItem(siteStorageKey(tenantId), valid.id); } catch { /* Choice lasts only until this page is closed. */ }
     setLifeRuleOpen(false);
     setLifeRuleSite(null);
     setSosOpen(false);
@@ -397,7 +356,6 @@ export default function SafexHome() {
 
   function openLifeRuleForSite(site: Site) {
     setLifeRuleSite(site);
-    setLifeRuleDept(null);
     setLifeRuleOpen(true);
   }
 
@@ -481,37 +439,13 @@ export default function SafexHome() {
   }
 
   async function submitReport(data: ReportSubmission) {
-    if (!activeTenantId || !currentSite) throw new Error('Reports cannot be saved until company and site data are connected.');
-    await queueReport(activeTenantId, currentSite.id, data);
-    {
-      // Show the review report straight away in "View Reports". In-memory only: it is
-      // never sent anywhere and disappears on reload, which keeps demo data out of the DB.
-      const nextIndex = demoReports.length + 1;
-      setDemoReports((current) => [{
-        reference: `${data.type === 'Hazard' ? 'HZ' : data.type === 'Near Miss' ? 'NM' : 'SO'}-DEMO${String(nextIndex).padStart(2, '0')}`,
-        type: data.type,
-        siteId: currentSite.id,
-        siteName: currentSite.name,
-        category: data.category,
-        area: data.area,
-        department: data.department,
-        severity: data.severity === null ? null : severityText(data.severity),
-        occurredAt: data.incidentAt,
-        filedAt: new Date().toISOString(),
-        status: 'Open',
-        summary: data.description.length > 90 ? `${data.description.slice(0, 90)}…` : data.description,
-        description: data.description,
-        immediateAction: data.immediateAction || null,
-        reporterName: data.anonymous ? null : data.employee?.name ?? null,
-        hasPhoto: Boolean(data.photo),
-        photoUrl: null
-      }, ...current]);
-    }
+    if (!tenantId || !currentSite) throw new Error('Reports cannot be saved until company and site data are connected.');
+    await queueReport(tenantId, currentSite.id, data);
     setReportType(null);
     setToast({ key: 'Saved on this device. Not sent to the server.' });
     // Once a server sender is configured, retry when online; records remain until acknowledged.
-    if (REPORT_SENDER && navigator.onLine) await syncQueuedReports(activeTenantId, REPORT_SENDER);
-    try { setPendingReportCount((await pendingReports(activeTenantId)).length); }
+    if (REPORT_SENDER && navigator.onLine) await syncQueuedReports(tenantId, REPORT_SENDER);
+    try { setPendingReportCount((await pendingReports(tenantId)).length); }
     catch { setPendingReportCount(null); }
   }
 
@@ -560,7 +494,7 @@ export default function SafexHome() {
   return (
     <div className="safex-app">
       <div role="status" style={{ background: "#fff4d6", color: "#513900", textAlign: "center", padding: "8px 12px", fontSize: 13 }}>UI preview only · No live data or server report submissions{pendingReportCount ? ` · ${pendingReportCount} report(s) saved on this device, not sent` : ''}</div>
-      <div role="status" className="demo-ribbon">DEMO DATA · West Bokaro sample location, employees &amp; reports · nothing is saved to a database yet</div>
+      {demoMode && <div role="status" className="demo-ribbon">DEMO MODE · sample sites, stats, events &amp; reports (temporary — removed before production)</div>}
       <div className="site-header-shell">
         <header className="topbar">
           <div className="topbar-inner">
@@ -723,14 +657,14 @@ export default function SafexHome() {
         </>}
 
         {page === 'reports' && <section className="page-panel">
-          <div className="page-heading"><div><span className="eyebrow">{T('ALL LOCATIONS')}</span><h1>{T('reportsTitle')}</h1><p>{T('Every location\'s safety reports in one list. Use the location drop-down to narrow it.')}</p></div></div>
-          <LoggedReports sites={displaySites} selectedSiteId={siteId} demoReports={demoReports} />
+          <div className="page-heading"><div><span className="eyebrow">{currentSite?.name ?? T('SITE')}</span><h1>{T('reportsTitle')}</h1></div>{!isSingleSite && <button type="button" className="secondary-button" onClick={() => openSitePicker('reports')}>{T('changeSite')}</button>}</div>
+          <LoggedReports sites={displaySites} selectedSiteId={siteId} demoReports={demoMode ? DEMO_REPORTS : undefined} />
         </section>}
 
-        {page === 'alerts' && <FeedArchivePage kind="notices" siteName={currentSite?.name ?? T('Selected site')} departments={siteDepartments} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
-        {page === 'events' && <FeedArchivePage kind="events" siteName={currentSite?.name ?? T('Selected site')} departments={siteDepartments} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
-        {page === 'circulars' && <FeedArchivePage kind="circulars" siteName={currentSite?.name ?? T('Selected site')} departments={siteDepartments} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
-        {page === 'updates' && <FeedArchivePage kind="updates" siteName={currentSite?.name ?? T('Selected site')} departments={siteDepartments} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
+        {page === 'alerts' && <FeedArchivePage kind="notices" siteName={currentSite?.name ?? T('Selected site')} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
+        {page === 'events' && <FeedArchivePage kind="events" siteName={currentSite?.name ?? T('Selected site')} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
+        {page === 'circulars' && <FeedArchivePage kind="circulars" siteName={currentSite?.name ?? T('Selected site')} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
+        {page === 'updates' && <FeedArchivePage kind="updates" siteName={currentSite?.name ?? T('Selected site')} items={siteFeed} onOpenItem={setFeedDetail} onBack={() => setPage('home')} />}
 
         {page === 'training' && <TrainingPortal site={currentSite} />}
 
@@ -738,7 +672,6 @@ export default function SafexHome() {
           ? <VaultShelf
             categoryId={vaultCategoryId}
             siteName={currentSite?.name ?? T('Selected site')}
-            departments={siteDepartments}
             documents={vaultDocuments}
             onBack={() => setVaultCategoryId(null)}
           />
@@ -769,7 +702,7 @@ export default function SafexHome() {
         {page === 'install' && <InstallAppPage company={company} canInstall={Boolean(installPrompt)} installMessage={installMessage} onInstall={installApp} onBack={() => setPage('more')} />}
 
         {page === 'company' && <CompanyAboutPage profile={null} onBack={() => setPage('more')} />}
-        {page === 'account' && <AccountManagementPage onBack={() => setPage(accountReturnPage)} />}
+        {page === 'account' && <AccountManagementPage companySlug={companySlug} onBack={() => setPage(accountReturnPage)} />}
         {page === 'aboutApp' && <AboutAppPage company={company} onBack={() => setPage('more')} onOpenInfo={setMoreInfoKind} />}
       </main>
 
@@ -783,59 +716,7 @@ export default function SafexHome() {
 
       {siteSelectionDialog}
 
-      {lifeRuleOpen && lifeRuleSite && <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="life-rule-title">
-        <div className="modal life-rule-modal">
-          <div className="modal-header">
-            <div>
-              <span className="eyebrow">{lifeRuleSite.name} · {T('LOCATION')}</span>
-              <h2 id="life-rule-title">{T('LIFE SAVING RULE')}</h2>
-            </div>
-            <button className="close-button" type="button" onClick={() => setLifeRuleOpen(false)} aria-label={T('Close Life Saving Rule')}><X /></button>
-          </div>
-
-          <div className="life-rule-site-banner">
-            <span className="life-saving-icon"><ShieldAlert size={21} /></span>
-            <span><small>{T('SELECTED LOCATION')}</small><b>{lifeRuleSite.name}</b></span>
-          </div>
-
-          <div className="life-rule-filters">
-            <DepartmentFilter
-              id="life-rule-department"
-              departments={departmentsForSite(lifeRuleSite.departments, lifeRuleSite.id)}
-              value={lifeRuleDept}
-              onChange={setLifeRuleDept}
-            />
-          </div>
-
-          {lifeRuleGroups.total === 0
-            ? <div className="inline-notice warning">{lifeRuleSite.lifeSavingRules?.length
-              ? T('No rules are published for this department. Site-wide rules apply to everyone.')
-              : T('Life saving rules have not been configured for this site yet.')}</div>
-            : <div className="life-rule-groups">
-              {lifeRuleGroups.departments.map(([department, rules]) => <section className="life-rule-group" key={department}>
-                <div className="life-rule-group-head">
-                  <span className="life-rule-group-icon"><Building2 size={16} aria-hidden="true" /></span>
-                  <h3>{department}</h3>
-                  <small>{T('{count} rules', { count: rules.length })}</small>
-                </div>
-                <ol className="life-rule-list">{rules.map((rule, index) => <li key={`${department}-${index}-${rule.title}`}><span className="life-rule-number">{index + 1}</span><div><h3>{rule.title}</h3><p>{rule.text}</p></div></li>)}</ol>
-              </section>)}
-
-              {lifeRuleGroups.siteWide.length > 0 && <section className="life-rule-group life-rule-group-site">
-                <div className="life-rule-group-head">
-                  <span className="life-rule-group-icon"><ShieldAlert size={16} aria-hidden="true" /></span>
-                  <h3>{T('All departments')}</h3>
-                  <small>{T('{count} rules', { count: lifeRuleGroups.siteWide.length })}</small>
-                </div>
-                <ol className="life-rule-list">{lifeRuleGroups.siteWide.map((rule, index) => <li key={`site-${index}-${rule.title}`}><span className="life-rule-number">{index + 1}</span><div><h3>{rule.title}</h3><p>{rule.text}</p></div></li>)}</ol>
-              </section>}
-            </div>}
-
-          <div className="life-rule-actions">
-            <button className="primary-button" type="button" onClick={() => setLifeRuleOpen(false)}>{T('Close')}</button>
-          </div>
-        </div>
-      </div>}
+      {lifeRuleOpen && lifeRuleSite && <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="life-rule-title"><div className="modal life-rule-modal"><div className="modal-header"><div><span className="eyebrow">{lifeRuleSite.name} · {T('LOCATION')}</span><h2 id="life-rule-title">{T('LIFE SAVING RULE')}</h2></div><button className="close-button" type="button" onClick={() => setLifeRuleOpen(false)} aria-label={T('Close Life Saving Rule')}><X /></button></div><div className="life-rule-site-banner"><span className="life-saving-icon"><ShieldAlert size={21} /></span><span><small>{T('SELECTED LOCATION')}</small><b>{lifeRuleSite.name}</b></span></div>{lifeRuleSite.lifeSavingRules?.length ? <ol className="life-rule-list">{lifeRuleSite.lifeSavingRules.map((rule, index) => <li key={`${index}-${rule.title}`}><span className="life-rule-number">{index + 1}</span><div><h3>{rule.title}</h3><p>{rule.text}</p></div></li>)}</ol> : <div className="inline-notice warning">{T('Life saving rules have not been configured for this site yet.')}</div>}<div className="life-rule-actions"><button className="primary-button" type="button" onClick={() => setLifeRuleOpen(false)}>{T('Close')}</button></div></div></div>}
 
       {feedbackChooserOpen && <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="feedback-choice-title" onClick={(event) => { if (event.target === event.currentTarget) setFeedbackChooserOpen(false); }} onKeyDown={(event) => { if (event.key === 'Escape') setFeedbackChooserOpen(false); }}><div className="modal quick-concern-modal">
         <div className="modal-header"><div><span className="eyebrow">{T('SAFETY REPORT')}</span><h2 id="feedback-choice-title">{T('feedback')} & {T('suggestion')}</h2><p>{T('Choose what you would like to share.')}</p></div><button className="close-button" type="button" onClick={() => setFeedbackChooserOpen(false)} aria-label={T('Close report choices')}><X /></button></div>
@@ -951,20 +832,8 @@ export default function SafexHome() {
         </div>
       </div>}
 
-      {reportType && currentSite && <ReportWorkflow key={`${reportType}-${currentSite.id}`} type={reportType} tenantId={activeTenantId} site={currentSite} directory={activeDirectory} language={language} onLanguageChange={setLanguage} voiceEnabled={APP_FEATURES.voiceReporting} onBack={backFromReport} onClose={() => setReportType(null)} onSubmit={submitReport} />}
-      {profileSearchOpen && <ProfileSearchDialog
-        site={currentSite}
-        sites={displaySites}
-        companyName={appCompanyName}
-        tenantId={activeTenantId}
-        directory={activeDirectory}
-        directoryMode="supabase"
-        directoryReason={null}
-        employeeCount={DEMO_EMPLOYEES.length}
-        autoEmployeeId={qrEmployeeId ?? undefined}
-        historyFor={(empNo) => DEMO_PASSPORT_HISTORY[empNo]}
-        onClose={() => { setProfileSearchOpen(false); setQrEmployeeId(null); }}
-      />}
+      {reportType && currentSite && <ReportWorkflow key={`${reportType}-${currentSite.id}`} tenantId={tenantId ?? (demoMode ? 'demo-tenant' : '')} type={reportType} site={currentSite} directory={directory} language={language} onLanguageChange={setLanguage} voiceEnabled={APP_FEATURES.voiceReporting} onBack={backFromReport} onClose={() => setReportType(null)} onSubmit={submitReport} />}
+      {profileSearchOpen && <ProfileSearchDialog site={currentSite} sites={displaySites} companyName={companyName} directory={directory} directoryMode={directoryMode} directoryReason={directoryReason} employeeCount={employeeCount} autoEmployeeId={qrEmployeeId ?? undefined} onClose={() => { setProfileSearchOpen(false); setQrEmployeeId(null); }} />}
       {moreInfoKind && <MoreInfoDialog kind={moreInfoKind} company={company} onClose={() => setMoreInfoKind(null)} onLogin={() => { setMoreInfoKind(null); setToast({ key: 'Login is unavailable in the UI preview.' }); }} />}
 
 

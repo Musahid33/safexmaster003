@@ -1,0 +1,40 @@
+/* Company Admin uses the shared console design tokens without altering the Employee Portal. */
+.company-admin-root .owner-workspace-icon { background: #285e73; }
+.company-admin-root .owner-hero { background: linear-gradient(112deg, #153b5c 0%, #1d5670 65%, #2b7484 100%); }
+.company-admin-root .company-logout { display:flex; align-items:center; gap:11px; margin:0 14px 4px; padding:10px; border:0; border-radius:7px; background:transparent; color:#91aabe; font-size:12px; text-align:left; opacity:.75; }
+.company-admin-root .company-logout span { margin-left:auto; color:#718ba2; font-size:9px; }
+.company-admin-root .company-quick-section { margin:0 0 22px; }
+.company-admin-root .company-quick-section .owner-section-heading { margin:6px 0 15px; }
+.company-admin-root .company-action-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.company-admin-root .company-action-grid button { display:flex; align-items:center; gap:11px; padding:13px; text-align:left; background:#fff; border:1px solid #e7edf2; border-radius:9px; color:#7890a2; }
+.company-admin-root .company-action-grid button > span { width:37px; height:37px; display:grid; place-items:center; border-radius:8px; background:#edf6fc; color:#6498bb; flex-shrink:0; }
+.company-admin-root .company-action-grid button b { flex:1; color:#5c7283; font-size:11px; }
+.company-admin-root .company-action-grid button > svg { color:#a7bbc8; }
+.company-admin-root .company-action-note { margin:8px 0 0; color:#a1afbb; font-size:10px; }
+@media(max-width:700px) { .company-admin-root .company-action-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:380px) { .company-admin-root .company-action-grid { grid-template-columns:1fr; } }
+
+/* Tenant branding: long company names remain readable without breaking the sidebar. */
+.company-admin-root .owner-brand > span { min-width: 0; }
+.company-admin-root .owner-brand strong { font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
+.company-admin-root .owner-brand small { font-size: 8px; letter-spacing: .35px; line-height: 1.25; }
+.console-location { display:flex; align-items:center; gap:5px; color:#365a4b; min-width:0; }
+.console-location select { max-width:150px; padding:7px 8px; border:1px solid #d6e4dd; border-radius:7px; color:#244d3a; background:#fff; font-size:12px; }
+@media(max-width:500px) { .console-location select { max-width:105px; } .owner-header-actions { gap:6px; } .owner-preview-badge { display:none; } }
+.company-account-menu { position:relative; }
+.company-account-menu summary { cursor:pointer; list-style:none; }
+.company-account-menu summary::-webkit-details-marker { display:none; }
+.company-account-dropdown { position:absolute; right:0; top:calc(100% + 12px); z-index:30; min-width:190px; padding:6px; background:#fff; border:1px solid #e0e7e3; border-radius:9px; box-shadow:0 8px 24px #10283d25; }
+.company-account-dropdown a,.company-account-dropdown button,.company-account-dropdown .account-disabled { display:flex; align-items:center; gap:8px; width:100%; padding:10px; border:0; border-radius:6px; background:transparent; color:#243b35; text-align:left; font-size:13px; }
+.company-account-dropdown a:hover,.company-account-dropdown button:hover { background:#f0f7f3; }
+.company-account-dropdown button { cursor:pointer; }
+.company-account-dropdown .account-disabled { color:#83918b; font-size:11px; }
+/* Native checkbox keeps the mobile navigation usable even if preview JavaScript is delayed. */
+.owner-menu-toggle { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.owner-menu-toggle:focus-visible ~ .owner-main .owner-menu-button { outline:3px solid #60aee6; outline-offset:3px; }
+@media(max-width:800px) {
+  .owner-menu-button, .owner-mobile-close { cursor:pointer; }
+  .owner-menu-toggle ~ .owner-backdrop { display:none; }
+  .owner-menu-toggle:checked ~ .owner-backdrop { display:block; }
+  .owner-menu-toggle:checked ~ .owner-sidebar { transform:translateX(0); }
+}

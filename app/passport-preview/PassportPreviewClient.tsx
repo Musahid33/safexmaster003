@@ -5,9 +5,9 @@
  * it looks, using one invented sample employee. Not wired to the real directory;
  * gated to development mode by app/passport-preview/page.tsx.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import ProfileSearchDialog from '@/app/components/ProfileSearchDialog';
-import type { PassportHistory } from '@/app/components/EmployeePassport';
+import EmployeePassport, { type PassportHistory } from '@/app/components/EmployeePassport';
 import type { EmployeeDirectory } from '@/lib/employee-directory';
 import type { Employee, Site } from '@/lib/types';
 
@@ -106,38 +106,25 @@ const DEMO_DIRECTORY: EmployeeDirectory = {
   }
 };
 
-export default function PassportPreviewClient() {
-  const [open, setOpen] = useState(true);
-  const [autoId, setAutoId] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('emp');
-    if (id) { setAutoId(id.toUpperCase()); setOpen(true); }
-  }, []);
+export default function PassportPreviewClient({ showLogin = false }: { showLogin?: boolean }) {
+  const [view, setView] = useState<'passport' | 'search' | 'closed'>('passport');
   return (
     <div style={{ minHeight: '100dvh', background: '#eef3f9' }}>
       <div role="status" style={{ position: 'fixed', bottom: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 200, background: '#513900', color: '#ffe9b0', borderRadius: 999, padding: '8px 16px', fontSize: 13, fontWeight: 700, boxShadow: '0 6px 18px rgba(0,0,0,.2)', whiteSpace: 'nowrap' }}>
-        DESIGN PREVIEW · sample employee · Emp ID 1001 · private cards open with a PIN you set
+        DESIGN PREVIEW · {showLogin ? 'mobile login' : 'after login'} · sample data
       </div>
-      {open
-        ? <ProfileSearchDialog
-            site={DEMO_SITE}
-            sites={[DEMO_SITE]}
-            companyName="Sample Steel Co."
-            directory={DEMO_DIRECTORY}
-            directoryMode={undefined}
-            onClose={() => setOpen(false)}
-            autoEmployeeId={autoId}
-            profileQrPath="/passport-preview"
-            history={DEMO_HISTORY}
-          />
+      {view === 'passport' ? <EmployeePassport
+        employee={DEMO_EMPLOYEE} site={DEMO_SITE} companyName="Sample Steel Co." previewPersonal={!showLogin} previewLogin={showLogin}
+        onBack={() => setView('search')} onClose={() => setView('closed')}
+        profileQrPath="/passport-preview" history={DEMO_HISTORY} />
+        : view === 'search' ? <ProfileSearchDialog
+            site={DEMO_SITE} sites={[DEMO_SITE]} companyName="Sample Steel Co."
+            directory={DEMO_DIRECTORY} onClose={() => setView('closed')}
+            profileQrPath="/passport-preview" history={DEMO_HISTORY} />
         : <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              style={{ border: 0, borderRadius: 12, background: '#0f2540', color: '#fff', padding: '14px 22px', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}
-            >
-              Reopen employee profile search
+            <button type="button" onClick={() => setView('passport')}
+              style={{ border: 0, borderRadius: 12, background: '#0f2540', color: '#fff', padding: '14px 22px', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>
+              Open sample Safety Passport
             </button>
           </div>}
     </div>
