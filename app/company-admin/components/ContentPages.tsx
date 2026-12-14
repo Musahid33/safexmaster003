@@ -105,7 +105,7 @@ export function RewardsPage({ rows, locations, employees }: { rows: RewardRow[] 
   const [adding, setAdding] = useState(false);
   const connected = rows !== null;
   return <>
-    <PageShell eyebrow="CONTENT" title="Rewards & Recognition" description="Recognise safe behaviour across your locations." actionLabel="Add Reward" onAdd={() => setAdding(true)} connected={connected}>
+    <PageShell eyebrow="REWARD & RECOGNITION" title="Reward & Recognition Gallery" description="Recognise safe behaviour across your locations." actionLabel="Add Reward" onAdd={() => setAdding(true)} connected={connected}>
       {!connected || rows.length === 0 ? <EmptyList connected={connected} noun="rewards" icon={Award} />
         : <div className="owner-table-scroll"><table className="emp-table">
             <thead><tr><th>Recognition</th><th>Recipient</th><th>Location</th><th>Date</th></tr></thead>
@@ -147,7 +147,7 @@ export function EventsPage({ rows, locations }: { rows: EventRow[] | null; locat
   const [adding, setAdding] = useState(false);
   const connected = rows !== null;
   return <>
-    <PageShell eyebrow="CONTENT" title="Events" description="Company events and safety activities." actionLabel="Add Event" onAdd={() => setAdding(true)} connected={connected}>
+    <PageShell eyebrow="COMMUNICATIONS" title="Events" description="Company events and safety activities." actionLabel="Add Event" onAdd={() => setAdding(true)} connected={connected}>
       {!connected || rows.length === 0 ? <EmptyList connected={connected} noun="events" icon={CalendarDays} />
         : <div className="owner-table-scroll"><table className="emp-table">
             <thead><tr><th>Event</th><th>Location</th><th>Date</th><th>Status</th></tr></thead>
@@ -185,7 +185,7 @@ export function CircularsPage({ rows }: { rows: CircularRow[] | null }) {
   const router = useRouter();
   const connected = rows !== null;
   return <>
-    <PageShell eyebrow="CONTENT" title="Circulars & Notices" description="Updates shared with your workforce." actionLabel="Publish Circular / Notice" onAdd={() => setAdding(true)} connected={connected}>
+    <PageShell eyebrow="COMMUNICATIONS" title="Circulars & Notices" description="Updates shared with your workforce." actionLabel="Publish Circular / Notice" onAdd={() => setAdding(true)} connected={connected}>
       {!connected || rows.length === 0 ? <EmptyList connected={connected} noun="circulars or notices" icon={Megaphone} />
         : <div className="owner-table-scroll"><table className="emp-table">
             <thead><tr><th>Title</th><th>Type</th><th>Date</th><th>Status</th><th><span className="dash-sr-only">Actions</span></th></tr></thead>

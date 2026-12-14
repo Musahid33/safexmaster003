@@ -18,3 +18,14 @@
 .company-admin-root .owner-brand > span { min-width: 0; }
 .company-admin-root .owner-brand strong { font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
 .company-admin-root .owner-brand small { font-size: 8px; letter-spacing: .35px; line-height: 1.25; }
+.console-location { display:flex; align-items:center; gap:5px; color:#365a4b; min-width:0; }
+.console-location select { max-width:150px; padding:7px 8px; border:1px solid #d6e4dd; border-radius:7px; color:#244d3a; background:#fff; font-size:12px; }
+@media(max-width:500px) { .console-location select { max-width:105px; } .owner-header-actions { gap:6px; } .owner-preview-badge { display:none; } }
+.company-account-menu { position:relative; }
+.company-account-menu summary { cursor:pointer; list-style:none; }
+.company-account-menu summary::-webkit-details-marker { display:none; }
+.company-account-dropdown { position:absolute; right:0; top:calc(100% + 12px); z-index:30; min-width:190px; padding:6px; background:#fff; border:1px solid #e0e7e3; border-radius:9px; box-shadow:0 8px 24px #10283d25; }
+.company-account-dropdown a,.company-account-dropdown button,.company-account-dropdown .account-disabled { display:flex; align-items:center; gap:8px; width:100%; padding:10px; border:0; border-radius:6px; background:transparent; color:#243b35; text-align:left; font-size:13px; }
+.company-account-dropdown a:hover,.company-account-dropdown button:hover { background:#f0f7f3; }
+.company-account-dropdown button { cursor:pointer; }
+.company-account-dropdown .account-disabled { color:#83918b; font-size:11px; }

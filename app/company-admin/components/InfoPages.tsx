@@ -17,7 +17,7 @@ function Head({ eyebrow, title, description }: { eyebrow: string; title: string;
 export function RolesPage({ rows }: { rows: RoleRow[] | null }) {
   const connected = rows !== null;
   return <>
-    <Head eyebrow="COMPANY" title="Roles & Permissions" description="Access roles in your company workspace." />
+    <Head eyebrow="MORE" title="Roles & Permissions" description="Access roles in your company workspace." />
     <section className="owner-card owner-table-card">
       {!connected || rows.length === 0
         ? <div className="owner-empty"><span><ShieldCheck size={22} /></span><h3>{connected ? 'No roles defined yet' : 'No roles to show'}</h3><p>{connected ? 'Roles will appear here once they are created.' : 'Roles will appear when company data is connected.'}</p></div>
@@ -86,12 +86,11 @@ export function SettingsPage({ settings }: { settings: CompanySettings | null })
       {!connected
         ? <div className="owner-empty"><span><Building2 size={22} /></span><h3>Not connected</h3><p>Settings will appear when company data is connected.</p></div>
         : <form className="emp-form" style={{ padding: '20px' }} action={action}>
-            <label>Company name<input name="name" defaultValue={settings.name} required maxLength={120} /></label>
+            <label>Company name<input value={settings.name} readOnly aria-readonly="true" /><small>Company name cannot be changed from Company Settings.</small></label>
             <label>About us<textarea name="about" rows={3} maxLength={1000} defaultValue={settings.about ?? ''} /></label>
             <label>Services<textarea name="services" rows={2} maxLength={1000} defaultValue={settings.services ?? ''} /></label>
             <label>Address<textarea name="address" rows={2} maxLength={500} defaultValue={settings.address ?? ''} /></label>
             <label>Email address<input name="email" type="email" maxLength={200} defaultValue={settings.email ?? ''} /></label>
-            <label>Mobile number<input name="mobile" maxLength={30} defaultValue={settings.mobile ?? ''} /></label>
             {state.error && <div className="emp-form-error" role="alert">{state.error}</div>}
             {state.success && <div className="emp-form-ok" role="status">{state.success}</div>}
             <div className="emp-modal-actions" style={{ justifyContent: 'flex-start' }}>
@@ -105,7 +104,7 @@ export function SettingsPage({ settings }: { settings: CompanySettings | null })
 export function CompanyProfilePage({ settings }: { settings: CompanySettings | null }) {
   const rows = settings ? [
     ['Company name', settings.name], ['Company code', settings.code ?? '—'], ['About us', settings.about ?? '—'],
-    ['Services', settings.services ?? '—'], ['Address', settings.address ?? '—'], ['Email', settings.email ?? '—'], ['Mobile', settings.mobile ?? '—']
+    ['Services', settings.services ?? '—'], ['Address', settings.address ?? '—'], ['Email', settings.email ?? '—'], ['Contact number', settings.mobile ?? '—']
   ] : [];
   return <>
     <Head eyebrow="MORE" title="Company Profile" description="Your company information and contact details." />

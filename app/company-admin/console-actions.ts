@@ -144,22 +144,39 @@ export async function addDepartment(_prev: ActionState, form: FormData): Promise
 export async function saveCompanySettings(_prev: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await guarded();
   if (!ctx) return fail('Company is not connected yet.');
-  const name = text(form, 'name', 120);
-  if (name.length < 2) return fail('Enter the company name.');
   const settings = {
     about: text(form, 'about', 1000) || null,
     services: text(form, 'services', 1000) || null,
     address: text(form, 'address', 500) || null,
-    email: text(form, 'email', 200) || null,
-    mobile: text(form, 'mobile', 30) || null
+    email: text(form, 'email', 200) || null
   };
   try {
-    const { error: nameError } = await ctx.db.from('companies').update({ name }).eq('id', ctx.companyId);
-    if (nameError) return fail('Could not save. Please try again.');
-    const { error } = await ctx.db.from('company_settings').upsert({ company_id: ctx.companyId, ...settings }, { onConflict: 'company_id' });
+    // Update only the allowed columns; never overwrite logo or contact details.
+    const { data, error } = await ctx.db.from('company_settings').update(settings).eq('company_id', ctx.companyId).select('company_id').maybeSingle();
     if (error) return fail('Could not save settings. Please try again.');
+    if (!data) {
+      const { error: insertError } = await ctx.db.from('company_settings').insert({ company_id: ctx.companyId, ...settings });
+      if (insertError) return fail('Could not save settings. Please try again.');
+    }
   } catch { return fail('Service is not available right now.'); }
+  revalidatePath('/company-admin', 'layout');
   revalidatePath('/company-admin/settings');
   revalidatePath('/company-admin/company-profile');
   return ok('Company settings saved.');
+}
+
+export async function saveInjuryFreeStart(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await guarded();
+  if (!ctx) return fail('Company is not connected yet.');
+  const id = String(form.get('location_id') ?? '');
+  const date = String(form.get('start_date') ?? '');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (!UUID_RE.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || date > today) return fail('Choose a valid date that is not in the future.');
+  try {
+    const { data, error } = await ctx.db.from('locations').update({ injury_free_start_date: date }).eq('company_id', ctx.companyId).eq('id', id).eq('active', true).select('id').maybeSingle();
+    if (error || !data) return fail('Could not save the date. Please try again.');
+  } catch { return fail('Service is not available right now.'); }
+  revalidatePath('/company-admin/injury-free-days');
+  return ok('Start date saved. The site counter will use this date.');
 }

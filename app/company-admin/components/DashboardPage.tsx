@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Award, CalendarDays, ClipboardList, HardHat, Megaphone, Search, TriangleAlert, UserPlus, UsersRound } from 'lucide-react';
 import type { DashboardData } from '@/lib/server/dashboard-stats';
-import { LocationFilter } from './LocationFilter';
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
@@ -17,7 +16,6 @@ const STATUS_LABEL: Record<string, string> = { open: 'Open', in_progress: 'In pr
 
 export function DashboardPage({ data, selectedLocation, preview = false }: { data: DashboardData | null; selectedLocation: string; preview?: boolean }) {
   const connected = data !== null;
-  const locations = data?.locations ?? [];
   const stats = data?.stats ?? { employees: 0, openHazards: 0, openObservations: 0, openIncidents: 0 };
   const cards = [
     { label: 'Total Employees', value: stats.employees, icon: UsersRound, tone: 'tone-0' },
@@ -33,7 +31,7 @@ export function DashboardPage({ data, selectedLocation, preview = false }: { dat
         <h1>Dashboard</h1>
         <p>Your company’s safety workspace, at a glance.</p>
       </div>
-      {locations.length > 0 && <LocationFilter locations={locations} current={selectedLocation} />}
+
     </div>
     {!connected && <div className="dash-note" role="status">Data is not connected yet — counts will appear once the database is linked.</div>}
 

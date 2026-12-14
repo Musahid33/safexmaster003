@@ -46,3 +46,10 @@ export function CompanyPage({ page }: { page: CompanyAdminPage }) {
         </div>}
   </>;
 }
+
+export function SectionComingSoon({ page }: { page: CompanyAdminPage }) {
+  return <>
+    <div className="owner-page-heading"><div><div className="owner-eyebrow">{page.group}</div><h1>{page.title}</h1><p>{page.description}</p></div></div>
+    <section className="owner-card"><div className="owner-empty"><span><ClipboardList size={22} /></span><h3>Coming soon</h3><p>This section is not available yet. Data is not connected here.</p></div></section>
+  </>;
+}

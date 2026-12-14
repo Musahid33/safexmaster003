@@ -1,12 +1,14 @@
+import { SupportPage } from '@/app/company-admin/components/SupportPage';
+import { InjuryFreeDays } from '@/app/company-admin/components/InjuryFreeDays';
 import { notFound } from 'next/navigation';
 import { CompanyShell } from '@/app/company-admin/components/CompanyShell';
-import { CompanyPage } from '@/app/company-admin/components/CompanyPage';
+import { CompanyPage, SectionComingSoon } from '@/app/company-admin/components/CompanyPage';
 import { DashboardPage } from '@/app/company-admin/components/DashboardPage';
 import { EmployeeManagement } from '@/app/company-admin/components/EmployeeManagement';
 import { ReportListPage } from '@/app/company-admin/components/ReportListPage';
 import { CircularsPage, EventsPage, RewardsPage, TrainingPage } from '@/app/company-admin/components/ContentPages';
 import { DepartmentsPage, LocationsPage } from '@/app/company-admin/components/OrgPages';
-import { AnalyticsPage, CompanyProfilePage, MyProfilePage, NotificationsPage, RolesPage, SettingsPage } from '@/app/company-admin/components/InfoPages';
+import { AnalyticsPage, CompanyProfilePage, NotificationsPage, RolesPage } from '@/app/company-admin/components/InfoPages';
 import { getCompanyPage } from '@/app/company-admin/config';
 import '@/app/company-admin/admin-console.css';
 import '@/app/company-admin/company-admin.css';
@@ -21,8 +23,8 @@ export default async function CompanyPreviewSection({ params }: { params: Promis
   let content: React.ReactNode;
   switch (section) {
     case 'dashboard': content = <DashboardPage data={null} selectedLocation="all" preview />; break;
-    case 'employees': content = <EmployeeManagement directory={null} />; break;
-    case 'safety-management': case 'near-miss': case 'hazard': case 'safety-observation': case 'incident': case 'reports':
+    case 'employees': case 'employee-passport': content = <EmployeeManagement directory={null} passportView={section === 'employee-passport'} />; break;
+    case 'safety-management': case 'all-safety-reports': case 'near-miss': case 'hazard': case 'safety-observation': case 'reports': case 'feedback-suggestions': case 'grievances-speak-up':
       content = <ReportListPage title={page.title} eyebrow={page.group} description={page.description} reports={null} />; break;
     case 'training': content = <TrainingPage rows={null} locations={[]} />; break;
     case 'rewards': content = <RewardsPage rows={null} locations={[]} employees={[]} />; break;
@@ -33,10 +35,12 @@ export default async function CompanyPreviewSection({ params }: { params: Promis
     case 'roles': content = <RolesPage rows={null} />; break;
     case 'notifications': content = <NotificationsPage rows={null} />; break;
     case 'analytics': content = <AnalyticsPage data={null} />; break;
-    case 'settings': content = <SettingsPage settings={null} />; break;
+    case 'injury-free-days': content = <InjuryFreeDays sites={null} />; break;
+    case 'support': content = <SupportPage />; break;
+    case 'settings': content = <CompanyPage page={page} />; break;
     case 'company-profile': content = <CompanyProfilePage settings={null} />; break;
-    case 'profile': content = <MyProfilePage profile={null} />; break;
-    default: content = <CompanyPage page={page} />;
+    case 'profile': content = <CompanyPage page={page} />; break;
+    default: content = (page.group === 'TRAINING MANAGEMENT' || page.group === 'DOCUMENT VAULT / LIBRARY' || page.slug === 'safety-alerts' || page.slug === 'daily-dm' || page.slug === 'life-saving-rules' || page.slug === 'accident-incident') ? <SectionComingSoon page={page} /> : <CompanyPage page={page} />;
   }
   return <CompanyShell>{content}</CompanyShell>;
 }

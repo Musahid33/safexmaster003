@@ -54,6 +54,7 @@ async function login(form: FormData): Promise<LoginState> {
       return failure;
     }
     const store = await cookies();
+    store.delete('console-location');
     store.set(ACTIVE_COMPANY_COOKIE, companyId, {
       httpOnly: true,
       sameSite: 'lax',
@@ -71,6 +72,7 @@ export async function signOut() {
   try {
     const store = await cookies();
     store.delete(ACTIVE_COMPANY_COOKIE);
+    store.delete('console-location');
     const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (projectUrl) {
       const projectRef = new URL(projectUrl).hostname.split('.')[0];

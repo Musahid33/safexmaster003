@@ -191,7 +191,7 @@ function PassportDialog({ employee, onClose }: { employee: EmployeeRow; onClose:
 
 type ModalState = { kind: 'add' } | { kind: 'bulk' } | { kind: 'transfer'; employee: EmployeeRow } | { kind: 'passport'; employee: EmployeeRow } | null;
 
-export function EmployeeManagement({ directory }: { directory: EmployeeDirectory | null }) {
+export function EmployeeManagement({ directory, passportView = false }: { directory: EmployeeDirectory | null; passportView?: boolean }) {
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState('all');
   const [tab, setTab] = useState<'active' | 'archived'>('active');
@@ -213,9 +213,9 @@ export function EmployeeManagement({ directory }: { directory: EmployeeDirectory
   return <>
     <div className="owner-page-heading">
       <div>
-        <div className="owner-eyebrow">COMPANY <span> / </span> EMPLOYEE MANAGEMENT</div>
-        <h1>Employee Management</h1>
-        <p>View and manage employees in your company workspace.</p>
+        <div className="owner-eyebrow">EMPLOYEE MANAGEMENT</div>
+        <h1>{passportView ? 'Employee Passport' : 'Employee Add'}</h1>
+        <p>{passportView ? 'Find an employee and select Passport to view their safety passport.' : 'Add and manage employees in your company workspace.'}</p>
       </div>
       <div className="emp-head-actions">
         <button className="owner-button owner-button-secondary" type="button" onClick={() => setModal({ kind: 'bulk' })} disabled={!connected} title={connected ? 'Import many employees at once' : 'Connect the database first'}>

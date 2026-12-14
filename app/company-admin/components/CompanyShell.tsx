@@ -3,10 +3,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bell, ChevronDown, LockKeyhole, LogOut, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { HeaderLocation } from './HeaderLocation';
 import { signOut } from '@/app/admin-auth/actions';
 import { companyGroups, companyPages, getCompanyPage } from '../config';
 
-export function CompanyShell({ children, companyName }: { children: React.ReactNode; companyName?: string | null }) {
+export function CompanyShell({ children, companyName, logoUrl, locations = [], selectedLocation = 'all' }: { children: React.ReactNode; companyName?: string | null; logoUrl?: string | null; locations?: { id: string; name: string }[]; selectedLocation?: string }) {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState('');
@@ -14,20 +15,22 @@ export function CompanyShell({ children, companyName }: { children: React.ReactN
   const preview = path === '/company-console-preview' || path.startsWith('/company-console-preview/');
   const base = preview ? '/company-console-preview' : '/company-admin';
   const current = getCompanyPage(path.split('/')[2] || 'dashboard');
-  const filtered = companyPages.filter((page) => page.title.toLowerCase().includes(search.toLowerCase()));
+  const filteredSections = new Set(['dashboard', 'employees', 'employee-passport', 'safety-management', 'all-safety-reports', 'near-miss', 'hazard', 'safety-observation', 'grievances-speak-up', 'feedback-suggestions', 'training', 'rewards', 'events']);
+  const isCompanyWide = selectedLocation !== 'all' && !filteredSections.has(current?.slug ?? '');
+  const filtered = companyPages.filter((page) => !page.hidden && page.title.toLowerCase().includes(search.toLowerCase()));
   return <div className="owner-root owner-shell company-admin-root">
     {menu && <button className="owner-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
     <aside className={`owner-sidebar ${menu ? 'is-open' : ''}`}>
-      <Link className="owner-brand" href={`${base}/dashboard`} onClick={() => setMenu(false)}><img src="/icon-192.png" alt="" /><span><strong>{companyName || 'Company Name'}</strong><small>Safety Management System Console</small></span></Link>
+      <Link className="owner-brand" href={`${base}/dashboard`} onClick={() => setMenu(false)}><img src={logoUrl || "/icon-192.png"} alt="" /><span><strong>{companyName || 'Company Name'}</strong><small>Safety Management System Console</small></span></Link>
       <button className="owner-mobile-close" aria-label="Close navigation" onClick={() => setMenu(false)}><X size={20} /></button>
       <div className="owner-workspace"><span className="owner-workspace-icon"><ShieldCheck size={18} /></span><span><b>Company workspace</b><small>Data not connected</small></span><ChevronDown size={15} /></div>
       <div className="owner-side-search"><Search size={15} /><input aria-label="Search navigation" placeholder="Find a page..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      <nav className="owner-nav" aria-label="Company admin navigation">{companyGroups.map((group) => { const items = filtered.filter((item) => item.group === group); return items.length ? <div className="owner-nav-group" key={group}><div className="owner-nav-heading">{group}</div>{items.map(({ slug, title, icon: Icon }) => <Link key={slug} href={`${base}/${slug}`} onClick={() => setMenu(false)} className={current?.slug === slug ? 'is-active' : ''} aria-current={current?.slug === slug ? 'page' : undefined}><Icon size={17} /><span>{title}</span>{current?.slug === slug && <i />}</Link>)}</div> : null; })}{filtered.length === 0 && <p className="owner-no-nav">No pages found.</p>}</nav>
+      <nav className="owner-nav" aria-label="Company admin navigation">{companyGroups.map((group) => { const items = filtered.filter((item) => item.group === group); return items.length ? <div className="owner-nav-group" key={group}><div className="owner-nav-heading">{group}</div>{items.map(({ slug, title, subtitle, icon: Icon }) => <Link key={slug} href={`${base}/${slug}`} onClick={() => setMenu(false)} className={current?.slug === slug ? 'is-active' : ''} aria-current={current?.slug === slug ? 'page' : undefined}><Icon size={17} /><span>{title}{subtitle && <small style={{ display: 'block', fontSize: '0.72rem', fontWeight: 400, opacity: 0.8 }}>{subtitle}</small>}</span>{current?.slug === slug && <i />}</Link>)}</div> : null; })}{filtered.length === 0 && <p className="owner-no-nav">No pages found.</p>}</nav>
       {!preview && <form action={signOut}><button type="submit" className="company-logout"><LogOut size={17} /> Logout</button></form>}
       <div className="owner-side-footer"><span className="owner-side-avatar">CA</span><span><b>Company admin</b><small>Workspace preview</small></span><ShieldCheck size={16} /></div>
     </aside>
-    <div className="owner-main"><header className="owner-header"><div className="owner-header-left"><button className="owner-menu-button" aria-label="Open navigation" onClick={() => setMenu(true)}><Menu size={20} /></button><span>Company workspace</span><span className="owner-crumb-sep">/</span><b>{current?.title || 'Company Admin'}</b></div><div className="owner-header-actions"><span className="owner-preview-badge"><i /> Preview mode</span><Link href={`${base}/notifications`} className="owner-icon-button" aria-label="Notifications"><Bell size={19} /></Link><span className="owner-header-divider" /><Link href={`${base}/profile`} className="owner-header-profile"><span className="owner-side-avatar">CA</span><span><b>Company admin</b><small>Workspace preview</small></span><ChevronDown size={14} /></Link></div></header>
-      <div className="owner-content"><div className="owner-preview-note"><LockKeyhole size={16} /><span><b>UI preview only.</b> Company data and management actions are not connected yet. Do not enter sensitive information.</span><Link href="/company-admin/login">View login</Link></div>{children}</div><footer className="owner-footer"><span>© SafetyOS · Company console</span><span>Designed for safer workplaces</span></footer>
+    <div className="owner-main"><header className="owner-header"><div className="owner-header-left"><button className="owner-menu-button" aria-label="Open navigation" onClick={() => setMenu(true)}><Menu size={20} /></button><span>Company workspace</span><span className="owner-crumb-sep">/</span><b>{current?.title || 'Company Admin'}</b></div><div className="owner-header-actions"><HeaderLocation locations={locations} current={selectedLocation} preview={preview} /><span className="owner-preview-badge"><i /> Preview mode</span><Link href={`${base}/notifications`} className="owner-icon-button" aria-label="Notifications"><Bell size={19} /></Link><span className="owner-header-divider" /><details className="company-account-menu"><summary className="owner-header-profile" aria-label="Open account menu"><span className="owner-side-avatar">CA</span><span><b>Company admin</b><small>{preview ? 'Workspace preview' : 'Account'}</small></span><ChevronDown size={14} /></summary><div className="company-account-dropdown"><Link href={`${base}/profile`}>My Profile</Link>{preview ? <span className="account-disabled">Logout unavailable in preview</span> : <form action={signOut}><button type="submit"><LogOut size={16} /> Logout</button></form>}</div></details></div></header>
+      <div className="owner-content"><div className="owner-preview-note"><LockKeyhole size={16} /><span><b>UI preview only.</b> Company data and management actions are not connected yet. Do not enter sensitive information.</span><Link href="/company-admin/login">View login</Link></div>{isCompanyWide && <div className="dash-note" role="status">This page is company-wide and is not filtered by the selected location.</div>}{children}</div><footer className="owner-footer"><span>© SafetyOS · Company console</span><span>Designed for safer workplaces</span></footer>
     </div>
   </div>;
 }

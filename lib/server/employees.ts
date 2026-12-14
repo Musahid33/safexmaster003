@@ -59,7 +59,7 @@ async function loadLookups(db: ReturnType<typeof privilegedClient>, companyId: s
 }
 
 /** Loads the company's employees plus the location/department lists for the management forms. */
-export async function loadEmployees(companyId: string | null): Promise<EmployeeDirectory | null> {
+export async function loadEmployees(companyId: string | null, locationId: string | null = null): Promise<EmployeeDirectory | null> {
   if (!companyId) return null;
   let db: ReturnType<typeof privilegedClient>;
   try { db = privilegedClient(); } catch { return null; }
@@ -69,16 +69,20 @@ export async function loadEmployees(companyId: string | null): Promise<EmployeeD
     const locationName = new Map(lookups.locations.map((l) => [l.id, l.name]));
     const departmentName = new Map(lookups.departments.map((d) => [d.id, d.name]));
 
-    const withArchival = await db.from('users')
+    let archivalQuery = db.from('users')
       .select('id, display_name, employee_code, location_id, department_id, active, archived_at, created_at')
       .eq('company_id', companyId).order('created_at', { ascending: false }).limit(500);
+    if (locationId) archivalQuery = archivalQuery.eq('location_id', locationId);
+    const withArchival = await archivalQuery;
     let rows: UserRow[] | null = (withArchival.data ?? null) as UserRow[] | null;
     let archivalReady = true;
     if (withArchival.error) {
       // Archival migration not applied yet — fall back gracefully.
-      const fallback = await db.from('users')
+      let fallbackQuery = db.from('users')
         .select('id, display_name, employee_code, location_id, department_id, active, created_at')
         .eq('company_id', companyId).order('created_at', { ascending: false }).limit(500);
+      if (locationId) fallbackQuery = fallbackQuery.eq('location_id', locationId);
+      const fallback = await fallbackQuery;
       archivalReady = false;
       if (fallback.error) return null;
       rows = (fallback.data ?? []) as UserRow[];
