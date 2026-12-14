@@ -137,8 +137,6 @@ type PrivateUnlock = {
   stage: 'mobileEntry' | 'otpEntry';
   busy: boolean;
   error: string | null;
-  /** Set only after the gateway accepted the OTP — gates opening the records table. */
-  verified: boolean;
 };
 
 export default function EmployeePassport({ employee, site, companyName, onBack, onClose, history = {}, privateAccess = null, profileQrPath, previewPersonal = false, previewOtp }: {
@@ -159,7 +157,7 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
   privateAccess?: PrivateAccessGateway | null;
   /**
    * Path the footer QR points to (on this app's origin) followed by ?emp=<Employee ID>.
-   * Default '/' keeps the URL identical to the home page; the design-preview route passes
+   * Defaults to the current portal path; the design-preview route passes
    * '/passport-preview' so its demo QR reopens the demo search rather than the real app.
    */
   profileQrPath?: string;
@@ -266,7 +264,7 @@ export default function EmployeePassport({ employee, site, companyName, onBack, 
    * an empty table honestly shows "no records" rather than implying an error.
    */
   function requestPrivateSection(category: Category) {
-    setUnlock({ category, mobile: '', otp: '', stage: 'mobileEntry', busy: false, error: null, verified: false });
+    setUnlock({ category, mobile: '', otp: '', stage: 'mobileEntry', busy: false, error: null });
   }
 
   async function sendOtp() {

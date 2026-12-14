@@ -407,10 +407,6 @@
   .passport-record-tools, .passport-record-dialog > footer, .passport-record-dialog > header button { display: none !important; }
 }
 .passport-toolbar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-.passport-personal-list { display:grid; gap:7px; }
-.passport-personal-list button { display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; border:1px solid #dce6ef; border-radius:9px; background:#f8fbff; color:#173450; text-align:left; cursor:pointer; }
-.passport-personal-list button span { flex:1; font-weight:700; }
-.passport-personal-list button:hover { background:#edf5fc; }
 /* A prominent, clearly private entry point without distracting motion. */
 .passport-toolbar .passport-personal-button {
   position:relative; overflow:hidden; border-color:#f3c15a; color:#172a3f;
@@ -420,11 +416,8 @@
   animation:personal-glow 3s ease-in-out infinite;
 }
 .passport-toolbar .passport-personal-button:hover { background:linear-gradient(115deg,#ffe8ac,#ffc568 58%,#ffe39b); transform:translateY(-2px); box-shadow:0 6px 19px #ffb63370; }
-.passport-toolbar .passport-personal-button:focus-visible,.passport-personal-list button:focus-visible { outline:3px solid #59b9ff; outline-offset:3px; }
+.passport-toolbar .passport-personal-button:focus-visible { outline:3px solid #59b9ff; outline-offset:3px; }
 @keyframes personal-glow { 0%,100% { box-shadow:0 3px 12px #f5a62345; } 50% { box-shadow:0 3px 22px #ffc34a95; } }
-.passport-personal-list button { transition:transform .18s ease, background .18s ease, border-color .18s ease; }
-.passport-personal-list button:hover { transform:translateX(3px); border-color:#a5c9e7; }
-.passport-personal-list button svg:first-child { color:#c07b0a; }
 @media (max-width:760px) {
   .passport-toolbar { min-height:62px; height:auto; padding:10px 0; }
   .passport-toolbar-actions { flex:1; min-width:0; gap:6px; }
@@ -433,8 +426,6 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .passport-toolbar .passport-personal-button { animation:none; transition:none; }
-  .passport-toolbar .passport-personal-button:hover,.passport-personal-list button:hover { transform:none; }
-  .passport-personal-list button { transition:none; }
 }
 .passport-toolbar-actions { flex-wrap:nowrap; margin-left:auto; justify-content:flex-end; }
 @media (max-width:760px) {
